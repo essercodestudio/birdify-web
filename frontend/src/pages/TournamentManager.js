@@ -37,6 +37,11 @@ function TournamentManager() {
   const [groups, setGroups] = useState([]);
   const [inscriptions, setInscriptions] = useState([]);
   const [tournament, setTournament] = useState(null);
+  // Todas as duplas do torneio (qualquer rodada/grupo, inclusive órfãs — sem
+  // grupo). Fonte da verdade pro "já está em dupla", espelhando a mesma
+  // checagem que o backend faz em createDupla (tournament_dupla_players por
+  // tournament_id, não por grupo da rodada atual).
+  const [allDuplas, setAllDuplas] = useState([]);
 
   const [tab, setTab] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -96,11 +101,25 @@ function TournamentManager() {
     }
   }, [id]);
 
+  // isDoubles só fica true depois que fetchTournament resolve — roda de novo
+  // quando isso muda (efeito próprio, não entra no batch inicial acima).
+  const fetchDuplas = useCallback(async () => {
+    if (!isDoubles) { setAllDuplas([]); return; }
+    try {
+      const res = await api.get(`/tournament-duplas/tournament/${id}`);
+      setAllDuplas(res.data);
+    } catch (error) {
+      console.error("Erro ao buscar duplas do torneio", error);
+    }
+  }, [id, isDoubles]);
+
   useEffect(() => {
     fetchGroups();
     fetchInscriptions();
     fetchTournament();
   }, [fetchGroups, fetchInscriptions, fetchTournament]);
+
+  useEffect(() => { fetchDuplas(); }, [fetchDuplas]);
 
   const handleCreateGroup = async (e) => {
     e.preventDefault();
@@ -201,18 +220,39 @@ function TournamentManager() {
       setAddDuplaP1ByGroup(s => ({ ...s, [groupId]: "" }));
       setAddDuplaP2ByGroup(s => ({ ...s, [groupId]: "" }));
       fetchGroups();
+      fetchDuplas();
     } catch (error) {
       alert(error.response?.data?.message || error.response?.data?.error || "Erro ao criar dupla.");
     }
   };
 
+  // Remove a dupla SÓ deste grupo/rodada — a dupla continua existindo no
+  // torneio (pode estar escalada em outra rodada). Por isso os 2 jogadores
+  // continuam aparecendo como "em dupla" depois disso — use "Desfazer dupla"
+  // (handleDisbandDupla) pra liberar os 2 de verdade.
   const handleRemoveDupla = async (groupId, duplaId, duplaLabel) => {
-    if (!window.confirm(`Remover ${duplaLabel} deste grupo? Scores da rodada serão apagados.`)) return;
+    if (!window.confirm(`Remover ${duplaLabel} deste grupo? Scores da rodada serão apagados. A dupla em si continua existindo no torneio — pra liberar os 2 jogadores pra formar outras duplas, use "Desfazer dupla" na lista de inscritos.`)) return;
     try {
       await api.delete(`/groups/remove-dupla/${groupId}/${duplaId}`);
       fetchGroups();
+      fetchDuplas();
     } catch (error) {
       alert(error.response?.data?.error || "Erro ao remover dupla.");
+    }
+  };
+
+  // Desfaz a dupla de vez (DELETE /tournament-duplas/:id) — libera os 2
+  // jogadores em TODO o torneio, não só na rodada atual. Apaga em cascata
+  // (backend) os vínculos em todos os grupos/rodadas + todos os scores já
+  // lançados por essa dupla — por isso o aviso explícito no confirm.
+  const handleDisbandDupla = async (duplaId, duplaLabel) => {
+    if (!window.confirm(`Desfazer a dupla ${duplaLabel}? Isso libera os 2 jogadores pra formar outras duplas neste torneio, mas apaga TODOS os scores que essa dupla já lançou em qualquer rodada. Essa ação não pode ser desfeita.`)) return;
+    try {
+      await api.delete(`/tournament-duplas/${duplaId}`);
+      fetchGroups();
+      fetchDuplas();
+    } catch (error) {
+      alert(error.response?.data?.message || error.response?.data?.error || "Erro ao desfazer dupla.");
     }
   };
 
@@ -353,27 +393,28 @@ function TournamentManager() {
     [inscriptions]
   );
 
-  // Onda B · Commit 3.15: computa, a partir das duplas carregadas em cada
-  // grupo (backend retorna duplas[].players[]), o mapa user_id -> parceiro pra
-  // exibir badge "Em dupla c/ X" na lista de aprovados, e o Set de user_ids
-  // ja pareados pra remover do dropdown de novo par.
-  // Nota: agrupa todas as duplas de TODOS os flights da rodada — 1 user so pode
-  // estar em 1 dupla por torneio, entao a mesma dupla aparece so 1x na rodada.
+  // Computa, a partir de TODAS as duplas do torneio (allDuplas — qualquer
+  // rodada/grupo, inclusive as que ficaram sem grupo), o mapa
+  // user_id -> parceiro pra exibir badge "Em dupla c/ X" na lista de
+  // aprovados, e o Set de user_ids ja pareados pra remover do dropdown de
+  // novo par. Precisa ser tournament-wide (não só grupos da rodada atual)
+  // porque é exatamente isso que o backend valida em createDupla — usar só
+  // os grupos da rodada deixava dupla "órfã" (removida do grupo mas não
+  // desfeita) invisível aqui, mostrando o jogador como livre quando na
+  // verdade o backend ainda ia recusar a criação de uma dupla nova pra ele.
   const { pairedInfoByUserId, pairedUserIds } = useMemo(() => {
     const info = new Map(); // user_id -> { partnerName, duplaId }
     const ids = new Set();
-    for (const g of groups) {
-      for (const d of (g.duplas || [])) {
-        const players = d.players || [];
-        for (const p of players) ids.add(p.id);
-        if (players.length === 2) {
-          info.set(players[0].id, { partnerName: players[1].name, duplaId: d.id });
-          info.set(players[1].id, { partnerName: players[0].name, duplaId: d.id });
-        }
+    for (const d of allDuplas) {
+      const players = d.players || [];
+      for (const p of players) ids.add(p.user_id);
+      if (players.length === 2) {
+        info.set(players[0].user_id, { partnerName: players[1].name, duplaId: d.id });
+        info.set(players[1].user_id, { partnerName: players[0].name, duplaId: d.id });
       }
     }
     return { pairedInfoByUserId: info, pairedUserIds: ids };
-  }, [groups]);
+  }, [allDuplas]);
 
   // ── estilos ──────────────────────────────────────────────────────────────
   const s = {
@@ -855,11 +896,25 @@ function TournamentManager() {
                   {insc.category_name && (
                     <div style={s.inscCategory}>{insc.category_name}</div>
                   )}
-                  {/* Onda B · Commit 3.15: aprovado ja pareado ganha badge com
-                      o nome do parceiro pra sinalizar rapido "esse ja tem dupla". */}
+                  {/* Aprovado ja pareado ganha badge com o nome do parceiro
+                      pra sinalizar rapido "esse ja tem dupla" + acao pra
+                      desfazer de vez (libera os 2 em todo o torneio). */}
                   {isDoubles && insc.status === "APPROVED" && pairedInfoByUserId.has(insc.user_id) && (
-                    <div style={{ ...s.inscCategory, color: theme.accent, marginTop: 2 }}>
-                      Em dupla c/ {pairedInfoByUserId.get(insc.user_id).partnerName}
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: theme.space[2], marginTop: 2 }}>
+                      <span style={{ ...s.inscCategory, color: theme.accent, marginTop: 0 }}>
+                        Em dupla c/ {pairedInfoByUserId.get(insc.user_id).partnerName}
+                      </span>
+                      <button
+                        onClick={() => handleDisbandDupla(
+                          pairedInfoByUserId.get(insc.user_id).duplaId,
+                          `${insc.player_name} / ${pairedInfoByUserId.get(insc.user_id).partnerName}`
+                        )}
+                        style={{ ...s.btnDangerOutline, padding: `2px ${theme.space[2]}px`, fontSize: 11, minWidth: 0 }}
+                        className="tm-tap"
+                        title="Desfazer esta dupla (libera os 2 jogadores em todo o torneio)"
+                      >
+                        Desfazer dupla
+                      </button>
                     </div>
                   )}
                 </div>
