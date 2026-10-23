@@ -2,7 +2,7 @@ const mysql = require("mysql2");
 const path = require("path");
 
 // Garante que o dotenv encontre o arquivo .env usando o caminho absoluto
-require("dotenv").config({ path: path.resolve(__dirname, ".env") });
+require("dotenv").config({ path: path.resolve(__dirname, ".env"), quiet: true });
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || "localhost",

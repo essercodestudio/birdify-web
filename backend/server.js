@@ -1,6 +1,6 @@
 process.env.TZ = "America/Sao_Paulo";
 
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
 const http   = require("http");
 const path   = require("path");
 const fs     = require("fs");
@@ -118,7 +118,7 @@ app.use(express.static(path.join(__dirname, "public")));
 app.use(express.json({ limit: "50kb" }));
 
 // Logger de requisições apenas fora de produção — console limpo no servidor.
-if (process.env.NODE_ENV !== "production") {
+if (!["production", "test"].includes(process.env.NODE_ENV)) {
   app.use(morgan("dev"));
 }
 
@@ -231,8 +231,6 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Erro interno no servidor." });
 });
 
-initCronJobs();
-
 process.on("uncaughtException", (err) => {
   console.error("💥 uncaughtException:", err.message, err.stack);
 });
@@ -241,10 +239,19 @@ process.on("unhandledRejection", (reason) => {
   console.error("💥 unhandledRejection:", reason);
 });
 
-const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => {
-  console.log(`🚀 Birdify Engine rodando na porta ${PORT}`);
-  console.log(`🔌 Socket.io ativo — tempo real habilitado`);
-  console.log(`🕵️  Detetive Multi-Clubes ativado.`);
-  console.log(`⏰ Despertador da meia-noite (Cron) ativado!`);
-});
+// Testes (jest define NODE_ENV=test) fazem `require("./server")` e usam o
+// `app` via supertest, sem abrir porta nem agendar cron. Não usar
+// `require.main === module`: o PM2 em fork mode carrega o script via
+// require() e o servidor nunca subiria em produção.
+if (process.env.NODE_ENV !== "test") {
+  initCronJobs();
+  const PORT = process.env.PORT || 3001;
+  server.listen(PORT, () => {
+    console.log(`🚀 Birdify Engine rodando na porta ${PORT}`);
+    console.log(`🔌 Socket.io ativo — tempo real habilitado`);
+    console.log(`🕵️  Detetive Multi-Clubes ativado.`);
+    console.log(`⏰ Cron de treinos ativado.`);
+  });
+}
+
+module.exports = { app, server, io };

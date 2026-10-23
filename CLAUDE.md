@@ -56,7 +56,7 @@ pasta de memória — não duplicar esse conteúdo aqui.
 | Banco | MySQL 8.0.46, banco `golf_db`, `sql_mode` com `STRICT_TRANS_TABLES` |
 | Frontend | React 19 (Create React App / `react-scripts` 5), `react-router-dom` 7, `axios`, `socket.io-client`, `react-icons` (Lucide `lu`), `react-hot-toast`, `html-to-image`, PWA via Workbox (service worker) |
 | Tempo real | Socket.io (rooms `training:{groupId}` e `training:ranking`) |
-| Testes | Não há testes unitários/integração. Regressão via `scripts/verify/*.js` (Playwright + seed direto no MySQL) |
+| Testes | Backend: jest + supertest (`backend/tests/`) contra `golf_db_test` local. Regressão E2E via `scripts/verify/*.js` (Playwright + seed direto no MySQL) |
 | Infra | VPS Hostinger Ubuntu 22.04, Nginx (proxy `/api`, `/socket.io`, estáticos `/uploads`), PM2 (`birdify-api`), Let's Encrypt |
 
 ## Estrutura de pastas
@@ -101,7 +101,15 @@ landing/               # landing estática app.birdify.com.br (deploy via scp)
 4. Acessar por `http://localhost:3000` (não `127.0.0.1` — CORS compara string exata). `localhost` cai no clube 1.
 5. Gotcha: `backend/.env` veio do Windows com CRLF — use `tr -d '\r'` se fizer `source`.
 6. Build de produção do front: `cd frontend && npm run build` (o lint `react-app` roda no build).
-7. Regressão: `cd scripts/verify && npm install && node <script>.js` (backend e front no ar; scripts com browser usam o canal `msedge`).
+7. Regressão E2E: `cd scripts/verify && npm install && node <script>.js` (backend e front no ar; scripts com browser usam o canal `msedge`).
+
+## Testes e lint
+
+- `cd backend && npm test` — jest + supertest, sem abrir porta. O `globalSetup` **recria** `<DB_NAME>_test` clonando só a estrutura do banco local (o banco de origem é só lido). Travas: nome precisa terminar em `_test` e `DB_HOST` precisa ser local.
+- Fixtures em `backend/tests/helpers/fixtures.js`: clubes A (`clube-a.test`) e B (`clube-b.test`), admins, jogadores, campos, torneios, treinos, circuitos. O clube é escolhido pelo header `Host` (`api(HOSTS.clubA, userId)`), mesmo caminho de produção.
+- Bug conhecido ainda não corrigido = `test.failing` com o comportamento correto. Ao corrigir, trocar por `test`.
+- Toda query/endpoint novo com dado de clube ganha teste de isolamento em `backend/tests/isolation/`.
+- Lint: `cd backend && npm run lint` e `cd frontend && npm run lint` (0 erros exigido; warnings legados tolerados). Build: `cd frontend && npm run build`.
 
 ## Deploy (manual, Hostinger) — quem executa em produção é o usuário
 
