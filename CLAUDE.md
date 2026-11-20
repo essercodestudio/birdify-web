@@ -94,6 +94,8 @@ landing/               # landing estática app.birdify.com.br (deploy via scp)
 
 ## Rodar local (Mac)
 
+Atalho: `./scripts/local/dev.sh` sobe tudo (logins de teste e fluxo completo em `docs/FLUXO_DE_TRABALHO.md`).
+
 1. MySQL local (8.0.46, porta 3307): `~/mysql-local/start.sh` (parar: `~/mysql-local/stop.sh`).
    Cliente: `~/mysql-local/server/bin/mysql -h127.0.0.1 -P3307 -uroot golf_db`.
 2. Backend: `cd backend && npm install && npm run dev` (nodemon) ou `node server.js` → `:3001`.
