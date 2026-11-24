@@ -7,6 +7,7 @@
 // O item ativo é determinado pela pathname atual. Sub-rotas herdam:
 // /torneios/:id ativa "Torneios", /rankings/:id ativa "Rankings", etc.
 import React from "react";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { NavLink, useLocation } from "react-router-dom";
 import { LuHouse, LuTrophy, LuMedal, LuMenu } from "react-icons/lu";
 
@@ -17,11 +18,13 @@ const ITEMS = [
   { to: "/mais", label: "Mais", Icon: LuMenu, prefix: "/mais" },
 ];
 
-const NAV_HEIGHT = 64;
+const NAV_HEIGHT = 68;
 export const PLAYER_NAV_HEIGHT = NAV_HEIGHT;
 
 export default function PlayerBottomNav({ bottomOffset = 0 }) {
   const { pathname } = useLocation();
+  // Modo A (2026-11-24): item ativo na cor do clube, fundo mais escuro que os cards.
+  const theme = useBirdifyTheme();
 
   return (
     <nav
@@ -33,8 +36,8 @@ export default function PlayerBottomNav({ bottomOffset = 0 }) {
         right: 0,
         bottom: bottomOffset,
         height: NAV_HEIGHT,
-        backgroundColor: "#1e293b",
-        borderTop: "1px solid #334155",
+        backgroundColor: "#0b1222",
+        borderTop: `1px solid ${theme.card}`,
         display: "flex",
         alignItems: "stretch",
         justifyContent: "space-around",
@@ -47,7 +50,7 @@ export default function PlayerBottomNav({ bottomOffset = 0 }) {
         const active = prefix
           ? pathname === prefix || pathname.startsWith(prefix + "/")
           : pathname === "/";
-        const color = active ? "#22c55e" : "#94a3b8";
+        const color = active ? theme.accent : theme.textMuted;
         return (
           <NavLink
             key={to}
@@ -60,11 +63,12 @@ export default function PlayerBottomNav({ bottomOffset = 0 }) {
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              gap: 3,
+              gap: 4,
+              minHeight: 44,
               color,
               textDecoration: "none",
               fontSize: 11,
-              fontWeight: active ? 700 : 500,
+              fontWeight: active ? 600 : 500,
               padding: "6px 0",
               minWidth: 0,
             }}

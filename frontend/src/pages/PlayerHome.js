@@ -9,8 +9,6 @@ import { ThemeContext } from "../App";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import ProfileModal from "../components/ProfileModal";
 import {
-  LuCalendarDays,
-  LuClipboardList,
   LuLandPlot,
   LuPlay,
   LuUser,
@@ -261,8 +259,6 @@ function PlayerHome() {
   // ── Atalhos do grid (2×2) ──────────────────────────────────────────────────
   // Histórico e Meu Desempenho migraram pra aba "Mais" (Onda C · Fase C.2).
   const shortcuts = [
-    { icon: LuCalendarDays, label: "Reservar", onClick: () => navigate("/tee-times") },
-    { icon: LuClipboardList, label: "Minhas Reservas", onClick: () => navigate("/my-bookings") },
     { icon: LuLandPlot, label: "Treino do dia", onClick: () => navigate("/daily-training") },
     { icon: LuPlay, label: "Entrar na Partida", onClick: () => setJoinOpen(true) },
   ];

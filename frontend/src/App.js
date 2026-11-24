@@ -25,14 +25,10 @@ import CircuitManagement from './pages/CircuitManagement';
 import CircuitRankingPublic from './pages/CircuitRankingPublic';
 import AdminKPIs from './pages/AdminKPIs';
 import ClubSettings from './pages/ClubSettings';
-import AdminTeeSettings from './pages/AdminTeeSettings';
-import AdminTeeBookings from './pages/AdminTeeBookings';
 import AdminSponsors from './pages/AdminSponsors';
 import AdminScoreEditor from './pages/AdminScoreEditor';
 import AdminScoreAuditLog from './pages/AdminScoreAuditLog';
 import AdminTrainings from './pages/AdminTrainings';
-import TeeTimes from './pages/TeeTimes';
-import MyBookings from './pages/MyBookings';
 import CoursePreview from './pages/CoursePreview';
 import AdminNoAccess from './pages/AdminNoAccess';
 import PlayerMore from './pages/PlayerMore';
@@ -309,8 +305,6 @@ function App() {
               <Route path="/daily-training" element={<PlayerRoute><DailyTraining /></PlayerRoute>} />
               <Route path="/player-history" element={<PlayerRoute><PlayerHistory /></PlayerRoute>} />
               <Route path="/my-performance" element={<PlayerRoute><MyPerformance /></PlayerRoute>} />
-              <Route path="/tee-times" element={<PlayerRoute><TeeTimes /></PlayerRoute>} />
-              <Route path="/my-bookings" element={<PlayerRoute><MyBookings /></PlayerRoute>} />
               <Route path="/torneios" element={<PlayerRoute><PlayerTournaments /></PlayerRoute>} />
               <Route path="/torneios/:id" element={<PlayerRoute><TournamentDetail /></PlayerRoute>} />
               <Route path="/rankings" element={<PlayerRoute><PlayerRankings /></PlayerRoute>} />
@@ -328,8 +322,11 @@ function App() {
             <Route path="/ranking/:circuitId" element={<CircuitRankingPublic />} />
             <Route path="/admin/kpis" element={<AdminRoute><AdminKPIs /></AdminRoute>} />
             <Route path="/admin/clube" element={<AdminRoute><ClubSettings /></AdminRoute>} />
-            <Route path="/admin/tee-settings" element={<AdminRoute><AdminTeeSettings /></AdminRoute>} />
-            <Route path="/admin/tee-bookings" element={<AdminRoute><AdminTeeBookings /></AdminRoute>} />
+            {/* Reserva de tee time saiu do escopo (2026-11-24): links antigos voltam pro início. */}
+            <Route path="/tee-times" element={<Navigate to="/" replace />} />
+            <Route path="/my-bookings" element={<Navigate to="/" replace />} />
+            <Route path="/admin/tee-settings" element={<Navigate to="/admin/kpis" replace />} />
+            <Route path="/admin/tee-bookings" element={<Navigate to="/admin/kpis" replace />} />
             <Route path="/admin/patrocinadores" element={<AdminRoute><AdminSponsors /></AdminRoute>} />
             <Route path="/admin/ajustar-scores" element={<AdminRoute><AdminScoreEditor /></AdminRoute>} />
             <Route path="/admin/scores-auditoria" element={<AdminRoute><AdminScoreAuditLog /></AdminRoute>} />

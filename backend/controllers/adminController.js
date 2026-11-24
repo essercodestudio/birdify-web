@@ -591,13 +591,6 @@ exports.getOnboardingChecklist = async (req, res) => {
       [cid, cid]
     );
 
-    // Config de tee times ativada?
-    const [teeRows] = await db.query(
-      `SELECT active, whatsapp_number FROM club_tee_settings WHERE club_id = ?`,
-      [cid]
-    );
-    const teeConfigured = teeRows.length > 0 && teeRows[0].active && !!teeRows[0].whatsapp_number;
-
     const steps = [
       {
         id: "nome",
@@ -628,12 +621,6 @@ exports.getOnboardingChecklist = async (req, res) => {
         label: "Criar primeiro torneio",
         done: tournamentCount > 0,
         link: "/dashboard",
-      },
-      {
-        id: "tee",
-        label: "Configurar reservas de tee time",
-        done: teeConfigured,
-        link: "/admin/tee-settings",
       },
       {
         id: "socio",
