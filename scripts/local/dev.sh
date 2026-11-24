@@ -1,10 +1,26 @@
 #!/bin/bash
 # Sobe o ambiente LOCAL completo: MySQL (3307) + backend (3001) + frontend (3000).
 # Ctrl+C derruba backend e frontend (o MySQL continua; parar: ~/mysql-local/stop.sh).
+#
+# Uso:
+#   ./scripts/local/dev.sh          -> banco do .env (golf_db, cópia de produção)
+#   ./scripts/local/dev.sh --zero   -> banco golf_db_dev (criado do zero por novo-banco.sh)
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 "$HOME/mysql-local/start.sh"
+
+if [ "$1" = "--zero" ]; then
+  # dotenv não sobrescreve variável já definida, então o backend usa este banco.
+  export DB_NAME=golf_db_dev
+  PWD_="$(tr -d '\r' < "$ROOT/backend/.env" | grep '^DB_PASSWORD=' | cut -d= -f2-)"
+  if ! MYSQL_PWD="$PWD_" "$HOME/mysql-local/server/bin/mysql" -h127.0.0.1 -P3307 -uroot -N \
+       -e "SHOW DATABASES LIKE 'golf_db_dev'" | grep -q .; then
+    echo "Banco golf_db_dev não existe. Crie antes: ./scripts/local/novo-banco.sh"
+    exit 1
+  fi
+  echo "Usando banco LOCAL: golf_db_dev (dados falsos)"
+fi
 
 for p in 3000 3001; do
   if lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then

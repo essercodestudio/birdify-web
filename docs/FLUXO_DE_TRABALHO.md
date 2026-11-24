@@ -21,6 +21,30 @@ Senha de todos: `teste123`
 
 Se sumirem: `cd backend && node scripts/seed-usuarios-teste.js`
 
+## 2b. Banco do ZERO com dados falsos (sem precisar de produção)
+
+Existem dois bancos no MySQL local:
+
+| Banco | O que tem | Como subir o app |
+|---|---|---|
+| `golf_db` | Cópia de produção (dados reais) | `./scripts/local/dev.sh` |
+| `golf_db_dev` | Criado do zero, só dados falsos | `./scripts/local/dev.sh --zero` |
+
+Criar ou recriar o `golf_db_dev` (apaga e monta de novo em segundos):
+
+```bash
+./scripts/local/novo-banco.sh
+```
+
+O comando monta a estrutura a partir de `backend/db/base.sql`, aplica as migrations mais novas que ela e preenche com
+dados falsos (`backend/scripts/seed-dev.js`). Os dados são 2 clubes, um campo de 18 buracos com 4 tees, um torneio
+aberto, um torneio concluído com scores, um treino e um circuito. Os logins são
+`admin@teste.local` e `jogador1..8@teste.local`, todos com a senha `teste123`.
+
+**Migration nova:** crie em `backend/migrations/`. O `novo-banco.sh` aplica sozinho toda migration com nome mais novo
+que a linha `ULTIMA_MIGRATION` do `base.sql`. Para testar, rode `./scripts/local/novo-banco.sh` de novo. Para
+"atualizar a foto" da estrutura, aplique a migration no `golf_db` e rode `./scripts/local/gerar-base-sql.sh`.
+
 ## 3. Atualizar o banco local com dados de produção (1x por mês, ou quando precisar)
 
 Na **VPS** (você digita):
