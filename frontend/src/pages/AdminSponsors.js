@@ -7,7 +7,7 @@ import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { mediaUrl } from "../services/media";
 import AdminNavMenu from "../components/AdminNavMenu";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { LuMegaphone, LuPlus, LuTrash2, LuUpload, LuExternalLink } from "react-icons/lu";
+import { LuPlus, LuTrash2, LuUpload, LuExternalLink } from "react-icons/lu";
 
 function Field({ label, hint, children, theme }) {
   return (
@@ -133,8 +133,7 @@ function AdminSponsors() {
         <AdminNavMenu />
 
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 800, display: "flex", alignItems: "center", gap: 10, margin: 0 }}>
-            <LuMegaphone size={24} color={theme.accent} />
+          <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, letterSpacing: -0.4 }}>
             Patrocinadores
           </h1>
           <p style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>

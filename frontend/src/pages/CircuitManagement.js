@@ -355,7 +355,7 @@ export default function CircuitManagement() {
       {/* HEADER */}
       <div style={s.header}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '22px' }}>Circuitos / Ligas</h1>
+          <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, letterSpacing: -0.4 }}>Circuitos e ligas</h1>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: theme.textMuted }}>
             Gerencie os circuitos anuais e vincule torneios como etapas.
           </p>

@@ -8,7 +8,7 @@ import api from "../services/api";
 import { getUser } from "../services/authStorage";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import AdminNavMenu from "../components/AdminNavMenu";
-import { LuPencilLine, LuTrophy, LuFlag, LuSave, LuCheck, LuTriangleAlert, LuHistory, LuCalendar, LuX } from "react-icons/lu";
+import { LuTrophy, LuFlag, LuSave, LuCheck, LuTriangleAlert, LuHistory, LuCalendar, LuX } from "react-icons/lu";
 
 const TABS = [
   { id: "tournament", label: "Torneios",       icon: LuTrophy },
@@ -368,9 +368,8 @@ export default function AdminScoreEditor() {
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 800, display: "flex", alignItems: "center", gap: 10, margin: 0 }}>
-              <LuPencilLine size={24} color={theme.accent} />
-              Ajustar Tacadas
+            <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, letterSpacing: -0.4 }}>
+              Ajustar tacadas
             </h1>
             <p style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
               Corrija scores errados de torneios e treinos. Cada alteração exige motivo e fica registrada.

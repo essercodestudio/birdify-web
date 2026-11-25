@@ -9,7 +9,7 @@ import { downloadFile } from "../services/download";
 import { getUser } from "../services/authStorage";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import AdminNavMenu from "../components/AdminNavMenu";
-import { LuFlag, LuCalendarDays, LuUsers, LuMapPin, LuPencilLine, LuTrophy, LuFileSpreadsheet, LuTriangleAlert } from "react-icons/lu";
+import { LuCalendarDays, LuUsers, LuMapPin, LuPencilLine, LuTrophy, LuFileSpreadsheet, LuTriangleAlert } from "react-icons/lu";
 
 // Formata "YYYY-MM-DD" → "DD/MM/YYYY" (fonte do backend ja normalizada BRT
 // via DATE_FORMAT no MySQL).
@@ -138,9 +138,8 @@ export default function AdminTrainings() {
         <AdminNavMenu />
 
         <div style={styles.header}>
-          <h1 style={styles.title}>
-            <LuFlag size={24} color={theme.accent} />
-            Treino do Dia
+          <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, letterSpacing: -0.4 }}>
+            Treino do dia
           </h1>
           <p style={styles.subtitle}>
             Treinos do clube agrupados por data (últimos 180 dias).

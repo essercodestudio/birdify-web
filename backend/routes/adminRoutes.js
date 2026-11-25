@@ -26,6 +26,7 @@ router.get("/trainings/by-date", requireAdmin, adminController.listTrainingsByDa
 // Treino com confirmação (Onda 3): alertas (recusou / prazo vencido) e decisão do admin.
 router.get("/trainings/confirmations", requireAdmin, adminController.getTrainingConfirmations);
 router.post("/trainings/confirmations/resolve", requireAdmin, adminController.resolveTrainingConfirmation);
+router.get("/trainings/confirmations/history", requireAdmin, adminController.getTrainingConfirmationHistory);
 
 // Item 2c (Task #7): Excel com todos os treinos daquele dia (1 sheet, jogadores
 // x buracos, agrupados por training_group).

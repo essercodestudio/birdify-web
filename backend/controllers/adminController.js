@@ -748,3 +748,33 @@ exports.resolveTrainingConfirmation = async (req, res) => {
     res.status(500).json({ error: "Erro interno no servidor." });
   }
 };
+
+// GET /api/admin/trainings/confirmations/history — decisões já tomadas pelo
+// admin (Histórico de ajustes). O motivo original é deduzido: responded_at
+// preenchido = o jogador disse "não joguei"; vazio = prazo de 48h venceu.
+exports.getTrainingConfirmationHistory = async (req, res) => {
+  try {
+    const cid = req.club?.id;
+    if (!cid) return res.status(400).json({ error: "Clube não identificado." });
+    const [rows] = await db.execute(
+      `SELECT tp.group_id, tp.user_id, u.name AS user_name,
+              tg.access_code, tg.created_at AS played_at,
+              tp.confirmation_status, tp.admin_resolved_at,
+              adm.name AS admin_name,
+              CASE WHEN tp.responded_at IS NOT NULL THEN 'recusou' ELSE 'prazo_vencido' END AS motivo,
+              CASE WHEN tp.confirmation_status = 'confirmado' THEN 'validou' ELSE 'removeu' END AS decisao
+         FROM training_participants tp
+         JOIN training_groups tg ON tg.id = tp.group_id
+         JOIN users u ON u.id = tp.user_id
+         LEFT JOIN users adm ON adm.id = tp.admin_resolved_by
+        WHERE tg.club_id = ? AND tp.admin_resolved_at IS NOT NULL
+        ORDER BY tp.admin_resolved_at DESC
+        LIMIT 200`,
+      [cid],
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error("[getTrainingConfirmationHistory] ERRO:", error.message);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};

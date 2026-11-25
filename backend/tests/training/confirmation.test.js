@@ -188,6 +188,12 @@ describe("parceiro confirma ou recusa", () => {
     expect(resolveA.status).toBe(200);
     const depois = await api(HOSTS.clubA, IDS.adminA).get("/api/admin/trainings/confirmations");
     expect(depois.body).toHaveLength(0);
+
+    const hist = await api(HOSTS.clubA, IDS.adminA).get("/api/admin/trainings/confirmations/history");
+    expect(hist.body).toHaveLength(1);
+    expect(hist.body[0]).toMatchObject({ user_id: P30, motivo: "recusou", decisao: "removeu", admin_name: "Admin A" });
+    const histB = await api(HOSTS.clubB, IDS.adminB).get("/api/admin/trainings/confirmations/history");
+    expect(histB.body).toHaveLength(0);
   });
 
   test("prazo de 48h vencido: jogador não responde mais, admin valida", async () => {

@@ -574,9 +574,8 @@ function CourseManager() {
     <div style={styles.container}>
       <AdminNavMenu />
       <div style={styles.headerSection}>
-        <h1 style={{ margin: 0, fontSize: "24px", display: "flex", alignItems: "center", gap: 10 }}>
-          <LuFlag size={22} color={theme.accent} />
-          Gestão de Campos
+        <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, letterSpacing: -0.4 }}>
+          Campos e buracos
         </h1>
       </div>
 

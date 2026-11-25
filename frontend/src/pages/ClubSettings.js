@@ -7,7 +7,7 @@ import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { mediaUrl } from "../services/media";
 import AdminNavMenu from "../components/AdminNavMenu";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { LuSettings, LuSave, LuEye, LuUpload, LuX } from "react-icons/lu";
+import { LuSave, LuEye, LuUpload, LuX } from "react-icons/lu";
 
 const isHex = (s) => /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s || "");
 
@@ -157,9 +157,8 @@ function ClubSettings() {
 
         {/* Header */}
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 800, display: "flex", alignItems: "center", gap: 10, margin: 0 }}>
-            <LuSettings size={24} color={theme.accent} />
-            Configurações do Clube
+          <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, letterSpacing: -0.4 }}>
+            Configurações
           </h1>
           <p style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
             Identidade visual e informações públicas

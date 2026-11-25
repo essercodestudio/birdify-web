@@ -11,7 +11,7 @@ import api from "../services/api";
 import { getUser } from "../services/authStorage";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import AdminNavMenu from "../components/AdminNavMenu";
-import { LuHistory, LuPencilLine, LuTrophy, LuFlag } from "react-icons/lu";
+import { LuPencilLine, LuTrophy, LuFlag } from "react-icons/lu";
 
 const TABS = [
   { id: "tournament", label: "Torneios", icon: LuTrophy },
@@ -45,6 +45,8 @@ export default function AdminScoreAuditLog() {
   // Cache por aba — evita refetch e a lista da aba oculta permanece disponível.
   const [auditsByTab, setAuditsByTab] = useState({ tournament: [], training: [] });
   const [loading, setLoading] = useState(false);
+  // Onda 5: decisões do admin sobre confirmação de treino (validar/remover).
+  const [decisoes, setDecisoes] = useState([]);
 
   useEffect(() => {
     const u = getUser();
@@ -55,6 +57,7 @@ export default function AdminScoreAuditLog() {
   useEffect(() => {
     api.get("/admin/scores/tournaments").then(r => setTournaments(r.data || [])).catch(() => {});
     api.get("/admin/scores/trainings").then(r => setTrainings(r.data || [])).catch(() => {});
+    api.get("/admin/trainings/confirmations/history").then(r => setDecisoes(Array.isArray(r.data) ? r.data : [])).catch(() => {});
   }, []);
 
   const eventId = tab === "tournament" ? eventIdTournament : eventIdTraining;
@@ -91,9 +94,8 @@ export default function AdminScoreAuditLog() {
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 800, display: "flex", alignItems: "center", gap: 10, margin: 0 }}>
-              <LuHistory size={24} color={theme.accent} />
-              Histórico de Ajustes de Score
+            <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, letterSpacing: -0.4 }}>
+              Histórico de ajustes
             </h1>
             <p style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
               Todas as alterações manuais feitas pelo painel admin — quem, quando, o que mudou e por quê.
@@ -139,6 +141,22 @@ export default function AdminScoreAuditLog() {
             );
           })}
         </div>
+
+        {/* Decisões de confirmação do treino (só na aba Treinos) */}
+        {tab === "training" && decisoes.length > 0 && (
+          <section aria-label="Decisões de confirmação" style={{ backgroundColor: theme.card, borderRadius: 12, padding: 16, marginBottom: 16, display: "flex", flexDirection: "column", gap: 4 }}>
+            <h2 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600 }}>Decisões sobre confirmação de partida</h2>
+            {decisoes.map((d, i) => (
+              <div key={`${d.group_id}-${d.user_id}`} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "baseline", justifyContent: "space-between", padding: "10px 0", borderTop: i ? `1px solid ${theme.cardLight}` : "none", fontSize: 13 }}>
+                <span style={{ color: theme.textMain }}>
+                  <strong>{d.admin_name || "Admin"}</strong> {d.decisao === "validou" ? "validou" : "removeu"} a partida de <strong>{d.user_name}</strong>
+                  <span style={{ color: theme.textMuted }}> · treino {d.access_code} de {new Date(d.played_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} · motivo: {d.motivo === "recusou" ? "jogador disse que não jogou" : "prazo de 48h vencido"}</span>
+                </span>
+                <span style={{ color: theme.textMuted, whiteSpace: "nowrap" }}>{new Date(d.admin_resolved_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+              </div>
+            ))}
+          </section>
+        )}
 
         {/* Filtro por evento (contextual da aba) */}
         <div style={{ backgroundColor: theme.card, padding: 16, borderRadius: 12, marginBottom: 16, display: "grid", gridTemplateColumns: "1fr auto", gap: 12, alignItems: "end" }}>
