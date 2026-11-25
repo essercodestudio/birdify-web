@@ -261,7 +261,7 @@ export default function AdminTrainings() {
               <div style={styles.actions}>
                 <button
                   onClick={() => handleExport(day.date)}
-                  style={styles.btn("#10b981", "#fff")}
+                  style={styles.btn("#10b981", "#0b1220")}
                   title="Baixar Excel com todos os treinos deste dia"
                 >
                   <LuFileSpreadsheet size={12} />
@@ -269,7 +269,7 @@ export default function AdminTrainings() {
                 </button>
                 <button
                   onClick={() => navigate(`/admin/ajustar-scores?tab=training&date=${day.date}`)}
-                  style={styles.btn(theme.info, "#fff")}
+                  style={styles.btn(theme.info, "#0b1220")}
                   title="Abrir editor de tacadas filtrado por este dia"
                 >
                   <LuPencilLine size={12} />

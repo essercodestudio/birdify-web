@@ -35,7 +35,7 @@ const s = {
   circuitRow:   { backgroundColor: theme.bg, padding: '18px 20px', borderRadius: '10px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', border: `1px solid ${theme.cardLight}` },
   stageRow:     { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: '8px', marginBottom: '8px', backgroundColor: theme.bg, border: `1px solid ${theme.cardLight}` },
   ruleRow:      { display: 'grid', gridTemplateColumns: '60px 1fr 40px', gap: '10px', alignItems: 'center', marginBottom: '8px' },
-  badge:        (color) => ({ backgroundColor: color, color: '#000', fontSize: '10px', fontWeight: 'bold', padding: '3px 9px', borderRadius: '10px', display: 'inline-block' }),
+  badge:        (color) => ({ backgroundColor: color, color: color === theme.cardLight ? '#e2e8f0' : '#0b1220', fontSize: '11px', fontWeight: 'bold', padding: '3px 9px', borderRadius: '10px', display: 'inline-block' }),
   divider:      { borderTop: `1px solid ${theme.cardLight}`, margin: '25px 0' },
 };
 

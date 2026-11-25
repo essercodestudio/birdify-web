@@ -42,7 +42,7 @@ function ForgotPassword() {
 
         {message && <p style={{ marginTop: '15px', fontSize: '14px', color: theme.text }}>{message}</p>}
 
-        <button onClick={() => navigate('/login')} style={{ marginTop: '20px', background: 'none', border: 'none', color: theme.textMuted, cursor: 'pointer', textDecoration: 'underline' }}>
+        <button onClick={() => navigate('/login')} style={{ marginTop: '20px', background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', textDecoration: 'underline', minHeight: 44, padding: '0 8px' }}>
           Voltar para o Login
         </button>
       </div>

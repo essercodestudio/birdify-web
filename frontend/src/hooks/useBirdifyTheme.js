@@ -59,18 +59,23 @@ const BASE = {
   chartAreaTo:   "rgba(34,197,94,0)",
 };
 
-// Retorna preto ou branco baseado no brilho da cor hex.
-// Uso: pra escolher a cor do texto de um botão preenchido com a cor do clube.
-function pickContrast(hex) {
-  if (!hex || !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(hex)) return "#000";
+// Escolhe a cor do texto sobre um fundo na cor do clube (botão preenchido).
+// Usa a razão de contraste WCAG: compara texto quase-preto e branco e fica com
+// o que lê melhor. (A versão antiga usava "brilho percebido" e errava no verde
+// padrão #22c55e — texto branco com contraste 2,3, ilegível no sol.)
+const DARK_TEXT = "#0b1220";
+function relLum(hex) {
   let h = hex.replace("#", "");
   if (h.length === 3) h = h.split("").map((c) => c + c).join("");
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  // Perceived brightness (ITU-R BT.601)
-  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-  return brightness > 140 ? "#000" : "#fff";
+  const ch = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+export function pickContrast(hex) {
+  if (!hex || !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(hex)) return DARK_TEXT;
+  const l = relLum(hex);
+  return ratio(l, relLum(DARK_TEXT)) >= ratio(l, 1) ? DARK_TEXT : "#fff";
 }
 
 // Gera versão "alpha" do accent (usada em overlays sutis)

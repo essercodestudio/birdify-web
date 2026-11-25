@@ -585,7 +585,7 @@ function TournamentManager() {
     btnDangerOutline: {
       padding: `${theme.space[2]}px ${theme.space[3]}px`,
       backgroundColor: "transparent",
-      color: theme.danger,
+      color: "#f87171",
       border: `1px solid ${theme.danger}`,
       borderRadius: theme.radius.sm,
       cursor: "pointer",

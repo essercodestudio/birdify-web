@@ -2,11 +2,12 @@
 // Visualização pública do campo — grid de buracos com par colorido, distância e foto.
 // Rota /campo/:courseId — não exige login (mas filtra pelo clube via Detetive de Domínios).
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import api from "../services/api";
 import { mediaUrl } from "../services/media";
 import HoleDistanceBadge from "../components/HoleDistanceBadge";
 import { LuArrowLeft, LuMapPin, LuX, LuFlag } from "react-icons/lu";
+import { useGoBack } from "../utils/useGoBack";
 
 const theme = {
   bg: "#0f172a",
@@ -28,7 +29,7 @@ const parColor = (par) => {
 
 export default function CoursePreview() {
   const { courseId } = useParams();
-  const navigate = useNavigate();
+  const goBack = useGoBack("/");
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [zoomHole, setZoomHole] = useState(null);
@@ -51,7 +52,7 @@ export default function CoursePreview() {
   if (err) {
     return (
       <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, padding: 24 }}>
-        <button onClick={() => navigate(-1)} style={backBtnStyle}>
+        <button onClick={goBack} style={backBtnStyle}>
           <LuArrowLeft size={16} /> Voltar
         </button>
         <div style={{ marginTop: 24, color: theme.textMuted }}>{err}</div>
@@ -72,7 +73,7 @@ export default function CoursePreview() {
   return (
     <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, padding: "16px 12px 40px" }}>
       <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-        <button onClick={() => navigate(-1)} style={backBtnStyle}>
+        <button onClick={goBack} style={backBtnStyle}>
           <LuArrowLeft size={16} /> Voltar
         </button>
 
@@ -110,7 +111,7 @@ export default function CoursePreview() {
                 </span>
                 <span style={{
                   backgroundColor: parColor(h.par),
-                  color: "#fff",
+                  color: "#0b1220",
                   padding: "3px 10px",
                   borderRadius: 999,
                   fontSize: 12,
@@ -228,6 +229,7 @@ const backBtnStyle = {
   color: theme.textMain,
   border: `1px solid ${theme.cardLight}`,
   padding: "8px 12px",
+  minHeight: 44,
   borderRadius: 10,
   cursor: "pointer",
   fontSize: 14,

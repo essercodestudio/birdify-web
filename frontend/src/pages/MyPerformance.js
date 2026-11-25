@@ -9,7 +9,8 @@ import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { getUser } from "../services/authStorage";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
-import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import { LuChevronRight } from "react-icons/lu";
+import BackButton from "../components/BackButton";
 
 const TZ = "America/Sao_Paulo";
 const PERIODS = [
@@ -22,13 +23,13 @@ const PERIODS = [
 const num = (n) => (n == null ? "–" : String(n).replace(".", ","));
 const signed = (n) => (n == null ? "–" : n === 0 ? "E" : (n > 0 ? "+" : "") + String(n).replace(".", ","));
 const dataCurta = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: TZ }) : "");
-const corSaldo = (n) => (n == null ? "#94a3b8" : n < 0 ? "#4ade80" : n > 0 ? "#ef4444" : "#cbd5e1");
+const corSaldo = (n) => (n == null ? "#94a3b8" : n < 0 ? "#4ade80" : n > 0 ? "#f87171" : "#cbd5e1");
 
 const RESULTADOS = [
   { key: "eagle_plus", label: "Eagle+", color: "#eab308" },
   { key: "birdie", label: "Birdie", color: "#4ade80" },
   { key: "par", label: "Par", color: "#cbd5e1" },
-  { key: "bogey", label: "Bogey", color: "#ef4444" },
+  { key: "bogey", label: "Bogey", color: "#f87171" },
   { key: "double_plus", label: "Duplo+", color: "#f87171", bar: "#991b1b" },
 ];
 
@@ -196,7 +197,7 @@ export default function MyPerformance() {
             <h2 style={h2}>Seus buracos</h2>
             {[
               { titulo: "Onde você vai bem", cor: "#4ade80", fundo: "rgba(74,222,128,0.15)", lista: data.best_holes || [] },
-              { titulo: "Onde treinar", cor: "#ef4444", fundo: "rgba(239,68,68,0.15)", lista: data.hardest_holes || [] },
+              { titulo: "Onde treinar", cor: "#f87171", fundo: "rgba(239,68,68,0.15)", lista: data.hardest_holes || [] },
             ].filter((g) => g.lista.length > 0).map((g, gi) => (
               <div key={g.titulo} style={{ display: "flex", flexDirection: "column", gap: 4, ...(gi ? { borderTop: `1px solid ${theme.border}`, paddingTop: 8 } : {}) }}>
                 <span style={{ fontSize: 12, fontWeight: 600, color: g.cor, textTransform: "uppercase", letterSpacing: 0.6 }}>{g.titulo}</span>
@@ -236,13 +237,7 @@ export default function MyPerformance() {
     <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, fontFamily: theme.font }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px 32px", display: "flex", flexDirection: "column", gap: 16, boxSizing: "border-box" }}>
         <header style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button
-            onClick={() => navigate("/mais")}
-            aria-label="Voltar"
-            style={{ width: 44, height: 44, borderRadius: 22, border: "none", backgroundColor: theme.card, color: theme.textMain, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
-          >
-            <LuChevronLeft size={22} />
-          </button>
+          <BackButton fallback="/mais" />
           <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontSize: 20, fontWeight: 700 }}>Meu desempenho</span>
             <span style={muted}>Só partidas confirmadas</span>

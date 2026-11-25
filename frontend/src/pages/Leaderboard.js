@@ -2,7 +2,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import api from "../services/api";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { LuArrowLeft, LuFlag } from "react-icons/lu";
+import { LuFlag } from "react-icons/lu";
+import BackButton from "../components/BackButton";
 import { applyCategoryFilter, isNetCategory, getLeaderboardTabs } from "../utils/categories";
 import { mediaUrl } from "../services/media";
 
@@ -219,21 +220,16 @@ export function LeaderboardView({ tournamentId, isPublic = false, onBack, embedd
       {/* Top bar — apenas na página standalone */}
       {!embedded && (
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-          {!isPublic && onBack && (
-            <button onClick={onBack} style={{ backgroundColor: "transparent", color: theme.textMuted, border: "none", padding: "8px 12px", borderRadius: "8px", fontWeight: "bold", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <LuArrowLeft size={15} />
-              VOLTAR AO JOGO
-            </button>
-          )}
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginLeft: (isPublic || !onBack) ? "0" : "auto" }}>
+          <BackButton fallback={isPublic ? "/" : "/torneios"} />
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginLeft: "auto" }}>
             {courseId && (
               <a
                 href={`/campo/${courseId}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: theme.textMuted, fontSize: "12px", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
+                style={{ color: "#e2e8f0", fontSize: "13px", fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 12px", borderRadius: 10, border: "1px solid #334155" }}
               >
-                <LuFlag size={13} /> VER CAMPO
+                <LuFlag size={14} /> Ver campo
               </a>
             )}
             {/* LIVE só com torneio em andamento — histórico/concluído não é "ao vivo" */}
@@ -296,7 +292,7 @@ export function LeaderboardView({ tournamentId, isPublic = false, onBack, embedd
         {/* Header — em result_points, a coluna final vira PONTOS (ordenação
             inversa) e substitui "PAR". Tacadas continuam visíveis na coluna
             TOTAL pra referência (são derivadas do resultado escolhido). */}
-        <div style={{ display: "grid", gridTemplateColumns: "35px 1fr 50px 50px 60px", padding: "10px 16px", backgroundColor: theme.cardLight, color: theme.textMuted, fontSize: "10px", fontWeight: "bold", textTransform: "uppercase", alignItems: "center", gap: "5px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "35px 1fr 50px 50px 60px", padding: "10px 16px", backgroundColor: theme.cardLight, color: "#e2e8f0", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", alignItems: "center", gap: "5px" }}>
           <div>POS</div><div>JOGADOR</div>
           <div style={{ textAlign: "center" }}>HLS</div>
           <div style={{ textAlign: "center" }}>{isResultPoints ? 'TAC.' : 'TOTAL'}</div>

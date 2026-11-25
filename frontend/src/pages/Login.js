@@ -143,6 +143,7 @@ function Login() {
     link: {
       color: theme.gold,
       textDecoration: "none",
+      display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 4px",
       fontSize: "14px",
       fontWeight: "600",
     },
@@ -198,10 +199,10 @@ function Login() {
               aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
               tabIndex={-1}
               style={{
-                position: "absolute", right: "12px", top: "50%",
+                position: "absolute", right: "4px", top: "50%",
                 transform: "translateY(-50%)",
                 background: "none", border: "none", cursor: "pointer",
-                color: theme.textMuted, padding: 4, display: "flex",
+                color: theme.textMuted, width: 44, height: 44, alignItems: "center", justifyContent: "center", display: "flex",
               }}
             >
               {showPassword ? <LuEyeOff size={20} /> : <LuEye size={20} />}

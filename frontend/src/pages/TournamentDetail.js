@@ -11,7 +11,8 @@ import { getUser } from "../services/authStorage";
 import { ThemeContext } from "../App";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { mediaUrl } from "../services/media";
-import { LuChevronLeft, LuCopy, LuCheck, LuListOrdered } from "react-icons/lu";
+import { LuCopy, LuCheck, LuListOrdered } from "react-icons/lu";
+import BackButton from "../components/BackButton";
 
 const TZ = "America/Sao_Paulo";
 function dataHora(iso) {
@@ -103,14 +104,8 @@ export default function TournamentDetail() {
         display: "flex", alignItems: "center", justifyContent: "center",
       }}
     >
-      {!t?.cover_image_path && <span style={{ fontSize: 12, color: theme.textMuted }}>{club.name || "Torneio"}</span>}
-      <button
-        onClick={() => navigate("/torneios")}
-        aria-label="Voltar para torneios"
-        style={{ position: "absolute", top: 16, left: 16, width: 44, height: 44, borderRadius: 22, border: "none", backgroundColor: "rgba(15, 23, 42, 0.8)", color: "#f1f5f9", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-      >
-        <LuChevronLeft size={22} />
-      </button>
+      {!t?.cover_image_path && <span style={{ fontSize: 13, color: "#cbd5e1" }}>{club.name || "Torneio"}</span>}
+      <BackButton fallback="/torneios" style={{ position: "absolute", top: 16, left: 16, backgroundColor: "rgba(15, 23, 42, 0.85)" }} />
     </div>
   );
 

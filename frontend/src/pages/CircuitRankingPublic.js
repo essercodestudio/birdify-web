@@ -6,6 +6,8 @@ import { useParams } from 'react-router-dom';
 import { LeaderboardView } from './Leaderboard';
 import { LuFlag, LuTriangleAlert, LuTrophy } from 'react-icons/lu';
 
+import BackButton from '../components/BackButton';
+
 const T = {
   bg:        '#0a101f',
   card:      '#111827',
@@ -14,8 +16,8 @@ const T = {
   accent:    '#22c55e',
   gold:      '#eab308',
   textMain:  '#f1f5f9',
-  textSub:   '#94a3b8',
-  textMuted: '#4b5563',
+  textSub:   '#cbd5e1',
+  textMuted: '#94a3b8', // era #4b5563 (contraste 2:1, ilegível no sol)
   danger:    '#ef4444',
 };
 
@@ -141,10 +143,11 @@ export default function CircuitRankingPublic() {
       {/* ── HEADER ── */}
       <div style={{ backgroundColor: T.card, borderBottom: `1px solid ${T.border}`, padding: '20px 20px 0' }}>
         <div style={{ maxWidth: '680px', margin: '0 auto' }}>
+          <div style={{ marginBottom: 12 }}><BackButton fallback="/rankings" /></div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
             <div>
-              <p style={{ margin: '0 0 4px', fontSize: '10px', color: T.accent, fontWeight: '700', letterSpacing: '2.5px' }}>
+              <p style={{ margin: '0 0 4px', fontSize: '11px', color: T.accent, fontWeight: '700', letterSpacing: '2.5px' }}>
                 CIRCUITO / LIGA
               </p>
               <h1 style={{ margin: '0 0 4px', fontSize: '22px', fontWeight: '700', letterSpacing: '-0.5px', color: T.textMain }}>
@@ -158,7 +161,7 @@ export default function CircuitRankingPublic() {
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: '16px' }}>
               <div style={{ fontSize: '18px', fontWeight: '800', color: T.accent }}>{finishedCount}</div>
-              <div style={{ fontSize: '10px', color: T.textMuted }}>/{circuit.total_stages} etapas</div>
+              <div style={{ fontSize: '11px', color: T.textMuted }}>/{circuit.total_stages} etapas</div>
             </div>
           </div>
 
@@ -198,7 +201,7 @@ export default function CircuitRankingPublic() {
                 <>
                   {['TODOS', ...categories].map(cat => (
                     <button key={cat} onClick={() => setActiveCategory(cat)} style={{
-                      flexShrink: 0, padding: '7px 18px', borderRadius: '20px',
+                      flexShrink: 0, padding: '0 18px', minHeight: 40, borderRadius: '20px',
                       fontSize: '12px', fontWeight: '700', cursor: 'pointer', border: 'none',
                       transition: 'background-color 0.15s, color 0.15s',
                       backgroundColor: activeCategory === cat ? T.accent : T.cardLight,
@@ -222,7 +225,7 @@ export default function CircuitRankingPublic() {
             {/* ── COLUMN HEADERS ── */}
             <div style={{
               display: 'grid', gridTemplateColumns: COL, gap: '8px',
-              padding: '0 14px 8px', fontSize: '10px', color: T.textMuted,
+              padding: '0 14px 8px', fontSize: '11px', color: T.textMuted,
               fontWeight: '700', letterSpacing: '1.2px',
             }}>
               <div style={{ textAlign: 'center' }}>POS</div>
@@ -254,7 +257,7 @@ export default function CircuitRankingPublic() {
           </>
         )}
 
-        <div style={{ textAlign: 'center', marginTop: '36px', fontSize: '10px', color: T.textMuted, letterSpacing: '1.5px' }}>
+        <div style={{ textAlign: 'center', marginTop: '36px', fontSize: '11px', color: T.textMuted, letterSpacing: '1.5px' }}>
           BIRDIFY · DADOS EM TEMPO REAL
         </div>
       </div>
@@ -326,7 +329,7 @@ function PlayerRow({ player, pos, showDiscard, viewMode, finishedCount, onClick 
           {player.player_name}
         </div>
         {showDiscard && discards.length > 0 && (
-          <div style={{ fontSize: '10px', color: T.textMuted, marginTop: '2px' }}>
+          <div style={{ fontSize: '11px', color: T.textMuted, marginTop: '2px' }}>
             Descartes: {discards.map((d, i) => <span key={d.stage_number}>{i > 0 && ' · '}E{d.stage_number}</span>)}
           </div>
         )}
@@ -382,7 +385,7 @@ function PlayerExtractModal({ player, stageGrid, showDiscard, viewMode, onClose 
         <div style={{ padding: '16px 20px 14px', flexShrink: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ margin: '0 0 6px', fontSize: '9px', color: T.accent, fontWeight: '700', letterSpacing: '2px' }}>
+              <p style={{ margin: '0 0 6px', fontSize: '11px', color: T.accent, fontWeight: '700', letterSpacing: '2px' }}>
                 EXTRATO DO JOGADOR
               </p>
               <h2 style={{ margin: '0 0 8px', fontSize: '20px', fontWeight: '700', color: T.accent, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -411,7 +414,7 @@ function PlayerExtractModal({ player, stageGrid, showDiscard, viewMode, onClose 
               <div style={{ fontSize: '28px', fontWeight: '800', color: T.gold, lineHeight: 1 }}>
                 {fmt(total)}
               </div>
-              <div style={{ fontSize: '10px', color: T.textMuted, marginTop: '3px', fontWeight: '600' }}>
+              <div style={{ fontSize: '11px', color: T.textMuted, marginTop: '3px', fontWeight: '600' }}>
                 {viewMode === 'oficial' ? 'PTS OFICIAL' : 'PTS BRUTO'}
               </div>
             </div>
@@ -473,7 +476,7 @@ function ExtractRow({ stage, entry, discarded }) {
 
   const stageLabel = (
     <div>
-      <div style={{ fontSize: '10px', color: T.textMuted, fontWeight: '700', letterSpacing: '0.8px', marginBottom: '3px' }}>
+      <div style={{ fontSize: '11px', color: T.textMuted, fontWeight: '700', letterSpacing: '0.8px', marginBottom: '3px' }}>
         ETAPA {stage.stage_number}
       </div>
       {!stage.virtual && (
@@ -524,7 +527,7 @@ function ExtractRow({ stage, entry, discarded }) {
           </span>
           {discarded && (
             <span style={{
-              fontSize: '9px', fontWeight: '700', color: T.danger,
+              fontSize: '11px', fontWeight: '700', color: T.danger,
               border: `1px solid ${T.danger}60`, borderRadius: '4px',
               padding: '1px 5px', letterSpacing: '0.3px',
             }}>
@@ -548,7 +551,7 @@ function StagePill({ stage, onView }) {
       borderLeft: `3px solid ${fin ? T.accent : pnd ? T.gold : T.border}`,
       minWidth: '130px', flexShrink: 0,
     }}>
-      <div style={{ fontSize: '9px', color: T.textMuted, letterSpacing: '1.5px', marginBottom: '4px', fontWeight: '700' }}>
+      <div style={{ fontSize: '11px', color: T.textMuted, letterSpacing: '1.5px', marginBottom: '4px', fontWeight: '700' }}>
         ETAPA {stage.stage_number}
       </div>
       <div style={{ fontSize: '11px', fontWeight: '500', color: stage.virtual ? T.textMuted : T.textMain, marginBottom: '8px', lineHeight: 1.3, minHeight: '28px' }}>
@@ -556,15 +559,15 @@ function StagePill({ stage, onView }) {
       </div>
       {fin ? (
         <button onClick={onView} style={{
-          width: '100%', padding: '5px 0', borderRadius: '6px',
+          width: '100%', padding: '10px 0', minHeight: 36, borderRadius: '8px',
           border: 'none', backgroundColor: T.accent,
-          color: '#000', fontSize: '10px', fontWeight: '700',
+          color: '#0b1220', fontSize: '12px', fontWeight: '700',
           cursor: 'pointer', letterSpacing: '0.3px',
         }}>
           VER PLACAR
         </button>
       ) : (
-        <span style={{ fontSize: '10px', color: pnd ? T.gold : T.textMuted }}>
+        <span style={{ fontSize: '11px', color: pnd ? T.gold : T.textMuted }}>
           {stage.virtual ? '—' : 'Pendente'}
         </span>
       )}
@@ -675,7 +678,7 @@ function TournamentLeaderboardModal({ tournamentId, tournamentName, stageNumber,
         <div style={{ padding: '16px 20px 12px', flexShrink: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
-              <p style={{ margin: '0 0 4px', fontSize: '9px', color: T.accent, fontWeight: '700', letterSpacing: '2px' }}>
+              <p style={{ margin: '0 0 4px', fontSize: '11px', color: T.accent, fontWeight: '700', letterSpacing: '2px' }}>
                 LEADERBOARD · ETAPA {stageNumber}
               </p>
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: T.textMain }}>{tournamentName}</h2>
@@ -700,7 +703,7 @@ function TournamentLeaderboardModal({ tournamentId, tournamentName, stageNumber,
 
           {isAdmin && showPodiumForm && (
             <div style={{ marginBottom: '10px', padding: '12px', backgroundColor: `${T.gold}08`, border: `1px solid ${T.gold}30`, borderRadius: '12px' }}>
-              <div style={{ fontSize: '10px', color: T.gold, fontWeight: '700', letterSpacing: '1.5px', marginBottom: '10px' }}>
+              <div style={{ fontSize: '11px', color: T.gold, fontWeight: '700', letterSpacing: '1.5px', marginBottom: '10px' }}>
                 POSIÇÕES MANUAIS — deixe em branco para usar pro-rata
               </div>
               {tiedGroups.filter(g => g.players.length >= 2 && g.startPos <= 10).length === 0 ? (
@@ -710,7 +713,7 @@ function TournamentLeaderboardModal({ tournamentId, tournamentName, stageNumber,
                   const positions = Array.from({ length: Math.min(group.players.length, 11 - group.startPos) }, (_, k) => group.startPos + k);
                   return (
                     <div key={group.startPos} style={{ marginBottom: '10px' }}>
-                      <div style={{ fontSize: '9px', color: T.textMuted, letterSpacing: '0.5px', marginBottom: '5px' }}>
+                      <div style={{ fontSize: '11px', color: T.textMuted, letterSpacing: '0.5px', marginBottom: '5px' }}>
                         Empate no {group.startPos}º · {group.players.length} jogadores ({group.score > 0 ? '+' : ''}{group.score})
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>

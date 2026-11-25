@@ -14,14 +14,14 @@ function cor(strokes, par) {
   if (s === 1 || d <= -2) return { bg: "rgba(234,179,8,0.25)", color: "#eab308", border: "#eab308" };
   if (d === -1) return { bg: "rgba(74,222,128,0.2)", color: "#4ade80", border: "#4ade80" };
   if (d === 0) return { bg: "rgba(203,213,225,0.07)", color: "#cbd5e1", border: "#475569" };
-  return { bg: "rgba(239,68,68,0.2)", color: "#ef4444", border: "#ef4444" };
+  return { bg: "rgba(239,68,68,0.2)", color: "#f87171", border: "#ef4444" };
 }
 
 const LEGENDA = [
   { color: "#eab308", label: "Eagle / HiO" },
   { color: "#4ade80", label: "Birdie" },
   { color: "#cbd5e1", label: "Par" },
-  { color: "#ef4444", label: "Bogey+" },
+  { color: "#f87171", label: "Bogey+" },
 ];
 
 export default function HoleGrid({ holes = [] }) {

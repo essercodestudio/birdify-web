@@ -5,6 +5,7 @@ import { LuEye, LuEyeOff } from "react-icons/lu";
 import { ThemeContext } from "../App";
 import logoImg from "../assets/logo_birdify.png";
 import { mediaUrl } from "../services/media";
+import BackButton from "../components/BackButton";
 
 function Register() {
   const navigate = useNavigate();
@@ -137,7 +138,7 @@ function Register() {
       width: "100%",
       padding: "16px",
       backgroundColor: acceptedTerms ? theme.accent : "#475569",
-      color: acceptedTerms ? "#0f172a" : "#94a3b8",
+      color: acceptedTerms ? "#0f172a" : "#e2e8f0",
       border: "none",
       borderRadius: "12px",
       cursor: acceptedTerms ? "pointer" : "not-allowed",
@@ -162,6 +163,9 @@ function Register() {
   return (
     <div style={styles.container}>
       <div style={styles.formBox}>
+        <div style={{ display: "flex", marginBottom: 8 }}>
+          <BackButton fallback="/login" label="Voltar para o login" />
+        </div>
         <div style={styles.logoContainer}>
           <img
             src={clubTheme?.logo_url ? mediaUrl(clubTheme.logo_url) : logoImg}

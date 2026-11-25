@@ -472,8 +472,8 @@ function CourseManager() {
       marginBottom: "30px",
     },
     columns: { display: "flex", gap: "30px", flexWrap: "wrap" },
-    leftCol: { flex: "1", minWidth: "320px" },
-    rightCol: { flex: "3", minWidth: "600px" },
+    leftCol: { flex: "1 1 300px", minWidth: 0 },
+    rightCol: { flex: "999 1 560px", minWidth: 0 }, // era minWidth 600px fixo — vazava no celular
     card: {
       backgroundColor: theme.card,
       padding: "24px",

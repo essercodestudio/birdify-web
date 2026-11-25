@@ -383,7 +383,7 @@ function AdminKPIs() {
                   {dif.map((h) => (
                     <tr key={h.hole} style={{ borderTop: `1px solid ${theme.border}` }}>
                       <td style={{ padding: '10px 12px', fontWeight: 700 }}>#{h.hole}</td>
-                      <td style={{ padding: '10px 12px', color: theme.danger, fontWeight: 700 }}>{h.media_tacadas}</td>
+                      <td style={{ padding: '10px 12px', color: '#f87171', fontWeight: 700 }}>{h.media_tacadas}</td>
                       <td style={{ padding: '10px 12px', color: theme.textMuted }}>{h.amostras}</td>
                     </tr>
                   ))}

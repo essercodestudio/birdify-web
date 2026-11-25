@@ -10,6 +10,7 @@ import api from '../services/api';
 import { socket } from '../services/socket';
 import { useClub } from '../context/ClubContext';
 import { LuFlag, LuTrophy, LuShare2 } from 'react-icons/lu';
+import BackButton from '../components/BackButton';
 
 function TrainingRankingPublic() {
   const { groupId } = useParams();
@@ -99,7 +100,7 @@ function TrainingRankingPublic() {
     if (s === 1 || diff <= -2) return { bg: 'rgba(234,179,8,0.25)',   color: theme.gold,   border: theme.gold };
     if (diff === -1)            return { bg: 'rgba(74,222,128,0.2)',   color: '#4ade80',    border: '#4ade80' };
     if (diff === 0)             return { bg: 'rgba(203,213,225,0.07)', color: '#cbd5e1',    border: '#475569' };
-    return                             { bg: 'rgba(239,68,68,0.2)',    color: theme.danger, border: theme.danger };
+    return                             { bg: 'rgba(239,68,68,0.2)',    color: '#f87171', border: theme.danger };
   };
 
   const getParFor = (holeNum) => {
@@ -176,7 +177,7 @@ function TrainingRankingPublic() {
     headerRow: {
       display: 'grid', gridTemplateColumns: gridCols,
       padding: '12px 10px', backgroundColor: theme.cardLight,
-      color: theme.textMuted, fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', gap: '4px',
+      color: '#cbd5e1', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', gap: '4px',
     },
     playerRow: (isFirst, hasPlayed, isAnchor) => ({
       display: 'grid', gridTemplateColumns: gridCols,
@@ -196,7 +197,7 @@ function TrainingRankingPublic() {
         : 'rgba(148,163,184,0.10)',
       color: !hasPlayed ? theme.textMuted
         : diff < 0 ? '#4ade80'
-        : diff > 0 ? theme.danger
+        : diff > 0 ? '#f87171'
         : '#cbd5e1',
     }),
   };
@@ -204,8 +205,11 @@ function TrainingRankingPublic() {
   return (
     <div style={styles.container}>
       <div style={styles.topBar}>
-        <div style={{ fontSize: '10px', color: theme.textMuted, letterSpacing: '2px', fontWeight: '700' }}>
-          {(club?.name || 'BIRDIFY').toUpperCase()}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <BackButton fallback="/rankings" />
+          <div style={{ fontSize: '11px', color: theme.textMuted, letterSpacing: '2px', fontWeight: '700' }}>
+            {(club?.name || 'BIRDIFY').toUpperCase()}
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {isLiveDay && (
@@ -217,7 +221,7 @@ function TrainingRankingPublic() {
             onClick={handleShare}
             aria-label="Compartilhar ranking"
             title="Compartilhar ranking"
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, backgroundColor: 'transparent', color: theme.textMain, border: `1px solid ${theme.cardLight}`, borderRadius: 8, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, backgroundColor: 'transparent', color: theme.textMain, border: `1px solid ${theme.cardLight}`, borderRadius: 8, cursor: 'pointer' }}
           >
             <LuShare2 size={16} />
           </button>

@@ -230,7 +230,7 @@ function PlayerHome() {
   // ── Estilos modo A ─────────────────────────────────────────────────────────
   const card = { backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: 16 };
   const sectionTitle = { margin: 0, fontSize: 16, fontWeight: 600, color: theme.textMain };
-  const linkBtn = { background: "none", border: "none", padding: "8px 0", color: theme.accent, fontSize: 13, fontWeight: 600, cursor: "pointer" };
+  const linkBtn = { background: "none", border: "none", padding: "0 4px", minHeight: 44, color: theme.accent, fontSize: 13, fontWeight: 600, cursor: "pointer" };
   const primaryBtn = {
     height: 48, width: "100%", borderRadius: 12, border: "none",
     backgroundColor: theme.accent, color: theme.accentContrast,
@@ -328,7 +328,7 @@ function PlayerHome() {
                 <span style={{ fontSize: 13, color: "#cbd5e1" }}>Seu resultado</span>
                 <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{ fontSize: 22, fontWeight: 800 }}>{pd.total_strokes}</span>
-                  <span style={{ fontSize: 13, fontWeight: 800, padding: "4px 8px", borderRadius: 6, ...(diff < 0 ? { background: "rgba(74,222,128,0.15)", color: "#4ade80" } : diff > 0 ? { background: "rgba(239,68,68,0.15)", color: "#ef4444" } : { background: "rgba(148,163,184,0.10)", color: "#cbd5e1" }) }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, padding: "4px 8px", borderRadius: 6, ...(diff < 0 ? { background: "rgba(74,222,128,0.15)", color: "#4ade80" } : diff > 0 ? { background: "rgba(239,68,68,0.15)", color: "#f87171" } : { background: "rgba(148,163,184,0.10)", color: "#cbd5e1" }) }}>
                     {diff === 0 ? "E" : diff > 0 ? `+${diff}` : diff}
                   </span>
                 </span>
@@ -408,7 +408,7 @@ function PlayerHome() {
               style={{ ...card, padding: 14, display: "flex", gap: 14, alignItems: "center", textAlign: "left", cursor: "pointer", color: theme.textMain, fontFamily: "inherit" }}
             >
               <span style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: theme.border, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <span style={{ fontSize: 11, color: theme.textMuted, textTransform: "uppercase" }}>{monthShort(nextTournament.start_date)}</span>
+                <span style={{ fontSize: 11, color: "#cbd5e1", textTransform: "uppercase" }}>{monthShort(nextTournament.start_date)}</span>
                 <span style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.1 }}>{dayNum(nextTournament.start_date)}</span>
               </span>
               <span style={{ display: "flex", flexDirection: "column", gap: 4, flexGrow: 1, minWidth: 0 }}>

@@ -3,7 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { socket } from '../services/socket';
 import { useClub } from '../context/ClubContext';
-import { LuArrowLeft, LuTrophy, LuShare2 } from 'react-icons/lu';
+import { LuTrophy, LuShare2 } from 'react-icons/lu';
+import BackButton from '../components/BackButton';
 import { TOURNAMENT_CATEGORIES, applyCategoryFilter, isNetCategory } from '../utils/categories';
 
 // Categorias da MESMA fonte do torneio (utils/categories.js) — lista completa,
@@ -103,7 +104,7 @@ function TrainingLeaderboard() {
     if (s === 1 || diff <= -2) return { bg: 'rgba(234,179,8,0.25)',   color: theme.gold,   border: theme.gold };
     if (diff === -1)            return { bg: 'rgba(74,222,128,0.2)',   color: '#4ade80',    border: '#4ade80' };
     if (diff === 0)             return { bg: 'rgba(203,213,225,0.07)', color: '#cbd5e1',    border: '#475569' };
-    return                             { bg: 'rgba(239,68,68,0.2)',    color: theme.danger, border: theme.danger };
+    return                             { bg: 'rgba(239,68,68,0.2)',    color: '#f87171', border: theme.danger };
   };
 
   const getParFor = (holeNum) => {
@@ -173,7 +174,7 @@ function TrainingLeaderboard() {
     btnBack:   { backgroundColor: 'transparent', color: theme.textMuted, border: 'none', padding: '8px 12px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' },
     tabs:      { display: 'flex', gap: '6px', marginBottom: '20px' },
     tabBtn: (active) => ({
-      flex: 1, padding: '11px 6px', borderRadius: '10px', border: 'none', fontSize: '12px',
+      flex: 1, padding: '11px 6px', minHeight: 44, borderRadius: '10px', border: 'none', fontSize: '12px',
       fontWeight: 'bold', cursor: 'pointer',
       backgroundColor: active ? accent     : theme.card,
       color:           active ? '#000'     : theme.textMuted,
@@ -182,7 +183,7 @@ function TrainingLeaderboard() {
     headerRow: {
       display: 'grid', gridTemplateColumns: gridCols,
       padding: '12px 10px', backgroundColor: theme.cardLight,
-      color: theme.textMuted, fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', gap: '4px',
+      color: '#cbd5e1', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', gap: '4px',
     },
     playerRow: (isFirst, hasPlayed) => ({
       display: 'grid', gridTemplateColumns: gridCols,
@@ -199,7 +200,7 @@ function TrainingLeaderboard() {
         : 'rgba(148,163,184,0.10)',
       color: !hasPlayed ? theme.textMuted
         : diff < 0 ? '#4ade80'
-        : diff > 0 ? theme.danger
+        : diff > 0 ? '#f87171'
         : '#cbd5e1',
     }),
   };
@@ -207,16 +208,10 @@ function TrainingLeaderboard() {
   return (
     <div style={styles.container}>
       <div style={styles.topBar}>
-        <button
-          onClick={() => {
-            if (returnGroupId) {
-              navigate(`/training-scorecard/${returnGroupId}`, { state: { returnHole } });
-            } else {
-              navigate(-1);
-            }
-          }}
-          style={styles.btnBack}
-        ><LuArrowLeft size={15} /> VOLTAR</button>
+        <BackButton
+          fallback="/rankings"
+          onClick={returnGroupId ? () => navigate(`/training-scorecard/${returnGroupId}`, { state: { returnHole } }) : undefined}
+        />
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {isLiveDay && (
             <div style={{ color: theme.danger, fontWeight: 'bold', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -227,7 +222,7 @@ function TrainingLeaderboard() {
             onClick={handleShare}
             aria-label="Compartilhar ranking"
             title="Compartilhar ranking"
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, backgroundColor: 'transparent', color: theme.textMain, border: `1px solid ${theme.cardLight}`, borderRadius: 8, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, backgroundColor: 'transparent', color: theme.textMain, border: `1px solid ${theme.cardLight}`, borderRadius: 10, cursor: 'pointer' }}
           >
             <LuShare2 size={16} />
           </button>

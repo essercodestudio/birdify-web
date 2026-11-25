@@ -4,6 +4,7 @@ import api from '../services/api';
 import { getUser } from '../services/authStorage';
 import { ThemeContext } from '../App';
 import { LuArrowLeft, LuTrophy, LuClock, LuCrown, LuPlay } from 'react-icons/lu';
+import BackButton from '../components/BackButton';
 
 function DailyTraining() {
   const navigate   = useNavigate();
@@ -182,7 +183,7 @@ function DailyTraining() {
     container:    { padding: '20px 16px', backgroundColor: theme.bg, minHeight: '100vh', color: theme.textMain },
     inner:        { maxWidth: '480px', margin: '0 auto' },
     header:       { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', paddingBottom: '16px', borderBottom: `1px solid ${theme.cardLight}` },
-    btnBack:      { backgroundColor: 'transparent', color: theme.textMuted, border: 'none', padding: '8px 12px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' },
+    btnBack:      { backgroundColor: 'transparent', color: theme.textMuted, border: 'none', padding: '8px 12px', minHeight: 44, borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' },
     pageTitle:    { fontSize: '15px', fontWeight: 'bold', color: theme.textMain },
     sectionLabel: { color: theme.textMuted, fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '1.5px', marginBottom: '12px', marginTop: '24px' },
     btn:          { width: '100%', padding: '14px', borderRadius: '10px', border: 'none', fontWeight: 'bold', fontSize: '15px', cursor: 'pointer', marginBottom: '10px' },
@@ -255,7 +256,7 @@ function DailyTraining() {
 
         {/* Header com botão Voltar */}
         <div style={s.header}>
-          <button style={s.btnBack} onClick={() => navigate('/', { replace: true })}><LuArrowLeft size={15} /> VOLTAR</button>
+          <BackButton fallback="/" />
           <span style={s.pageTitle}>Treino do Dia</span>
         </div>
 

@@ -10,7 +10,8 @@ import api from "../services/api";
 import { getUser } from "../services/authStorage";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import HoleGrid from "../components/HoleGrid";
-import { LuChevronLeft, LuChevronDown } from "react-icons/lu";
+import { LuChevronDown } from "react-icons/lu";
+import BackButton from "../components/BackButton";
 
 const TABS = [
   { id: "treinos", label: "Treinos" },
@@ -20,7 +21,7 @@ const TABS = [
 function badgeStyle(diff) {
   const base = { minWidth: 40, textAlign: "center", padding: "4px 6px", borderRadius: 6, fontSize: 13, fontWeight: 800, flexShrink: 0 };
   if (diff < 0) return { ...base, background: "rgba(74,222,128,0.15)", color: "#4ade80" };
-  if (diff > 0) return { ...base, background: "rgba(239,68,68,0.15)", color: "#ef4444" };
+  if (diff > 0) return { ...base, background: "rgba(239,68,68,0.15)", color: "#f87171" };
   return { ...base, background: "rgba(148,163,184,0.10)", color: "#cbd5e1" };
 }
 const fmtDiff = (d) => (d === 0 ? "E" : d > 0 ? `+${d}` : `${d}`);
@@ -98,13 +99,7 @@ export default function PlayerHistory() {
     <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, fontFamily: theme.font }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px 32px", display: "flex", flexDirection: "column", gap: 14, boxSizing: "border-box" }}>
         <header style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button
-            onClick={() => navigate("/mais")}
-            aria-label="Voltar"
-            style={{ width: 44, height: 44, borderRadius: 22, border: "none", backgroundColor: theme.card, color: theme.textMain, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
-          >
-            <LuChevronLeft size={22} />
-          </button>
+          <BackButton fallback="/mais" />
           <span style={{ fontSize: 20, fontWeight: 700 }}>Histórico</span>
         </header>
 

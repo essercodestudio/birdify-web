@@ -158,7 +158,7 @@ export default function AdminNavMenu() {
         {GROUPS.map((group, gi) => (
           <div key={group.label || gi} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             {group.label && (
-              <span style={{ fontSize: 11, fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.8, padding: "0 12px 6px" }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 0.8, padding: "0 12px 6px" }}>
                 {group.label}
               </span>
             )}
