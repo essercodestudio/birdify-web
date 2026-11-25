@@ -23,7 +23,7 @@ function buildRoundsQuery(period, userId, cid) {
                                     AND tp.confirmation_status = 'confirmado'
      WHERE tg.status = 'finalizado' AND tg.club_id = ?
     UNION ALL
-    SELECT t.id AS round_id, 'tournament' AS round_kind, t.created_at AS played_at
+    SELECT t.id AS round_id, 'tournament' AS round_kind, t.start_date AS played_at
       FROM tournaments t
       JOIN inscriptions i ON i.tournament_id = t.id AND i.user_id = ?
      WHERE t.status = 'concluido' AND t.club_id = ?
@@ -69,7 +69,8 @@ async function fetchHolesForRounds(userId, trainingIds, tournamentIds) {
     const placeholders = trainingIds.map(() => "?").join(",");
     const [rows] = await db.execute(
       `SELECT tg.course_id, c.name AS course_name, ts.hole_number, ts.strokes,
-              COALESCE(h.par, ch.par, 4) AS par
+              COALESCE(h.par, ch.par, 4) AS par,
+              'training' AS kind, CONCAT('t-', ts.group_id) AS round_key, tg.created_at AS played_at
          FROM training_scores ts
          JOIN training_groups tg ON tg.id = ts.group_id
          LEFT JOIN courses      c  ON c.id = tg.course_id
@@ -85,7 +86,9 @@ async function fetchHolesForRounds(userId, trainingIds, tournamentIds) {
     const placeholders = tournamentIds.map(() => "?").join(",");
     const [rows] = await db.execute(
       `SELECT t.course_id, c.name AS course_name, s.hole_number, s.strokes,
-              COALESCE(h.par, ch.par, 4) AS par
+              COALESCE(h.par, ch.par, 4) AS par,
+              'tournament' AS kind, CONCAT('T-', s.tournament_id, '-', s.round_number) AS round_key,
+              t.start_date AS played_at
          FROM scores s
          JOIN tournaments   t  ON t.id = s.tournament_id
          LEFT JOIN courses      c  ON c.id = t.course_id
@@ -169,7 +172,7 @@ function buildInsight(byPar) {
     const avgStrokes = worst.par + worst.avg_diff;
     return {
       type: "focused_par",
-      message: `Seu maior ganho potencial está nos par ${worst.par} — em média +${worst.avg_diff.toFixed(1)} acima do par (jogando ${avgStrokes.toFixed(1)}).`,
+      message: `Seu maior ganho potencial está nos par ${worst.par}: em média +${worst.avg_diff.toFixed(1).replace(".", ",")} acima do par (jogando ${avgStrokes.toFixed(1).replace(".", ",")}).`,
     };
   }
 
@@ -177,6 +180,122 @@ function buildInsight(byPar) {
     type: "balanced",
     message: "Seu jogo é equilibrado entre os tipos de buraco. O ganho vem dos buracos específicos abaixo.",
   };
+}
+
+// ─── Análise completa (Onda 4, 2026-11-24) ──────────────────────────────────
+// Tudo calculado a partir dos buracos já filtrados (só rodadas confirmadas).
+const r1 = (n) => (n == null ? null : Math.round(n * 10) / 10);
+const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
+
+function resultKind(strokes, par) {
+  const s = Number(strokes);
+  const d = s - Number(par);
+  if (s === 1 || d <= -2) return "eagle_plus";
+  if (d === -1) return "birdie";
+  if (d === 0) return "par";
+  if (d === 1) return "bogey";
+  return "double_plus";
+}
+
+// Agrupa os buracos por rodada (treino = grupo; torneio = torneio + rodada).
+function buildRounds(holes) {
+  const map = new Map();
+  for (const h of holes) {
+    let r = map.get(h.round_key);
+    if (!r) {
+      r = { key: h.round_key, kind: h.kind, played_at: h.played_at, course_name: h.course_name || "Campo", holes: new Set(), gross: 0, par: 0 };
+      map.set(h.round_key, r);
+    }
+    r.holes.add(Number(h.hole_number));
+    r.gross += Number(h.strokes);
+    r.par += Number(h.par);
+  }
+  return Array.from(map.values()).map((r) => ({
+    kind: r.kind,
+    played_at: r.played_at,
+    course_name: r.course_name,
+    holes_played: r.holes.size,
+    gross: r.gross,
+    to_par: r.gross - r.par,
+    full: r.holes.size >= 18,
+  }));
+}
+
+function buildSummary(rounds, holes) {
+  const full = rounds.filter((r) => r.full);
+  const best = full.slice().sort((a, b) => a.gross - b.gross || new Date(b.played_at) - new Date(a.played_at))[0] || null;
+  const birdies = holes.filter((h) => resultKind(h.strokes, h.par) === "birdie").length;
+  return {
+    rounds: rounds.length,
+    trainings: rounds.filter((r) => r.kind === "training").length,
+    tournaments: rounds.filter((r) => r.kind === "tournament").length,
+    full_rounds: full.length,
+    avg_gross: r1(avg(full.map((r) => r.gross))),
+    avg_to_par: r1(avg(full.map((r) => r.to_par))),
+    best: best && { gross: best.gross, to_par: best.to_par, played_at: best.played_at, kind: best.kind, course_name: best.course_name },
+    birdies,
+    birdies_per_round: rounds.length ? r1(birdies / rounds.length) : 0,
+  };
+}
+
+function buildDistribution(holes) {
+  const counts = { eagle_plus: 0, birdie: 0, par: 0, bogey: 0, double_plus: 0 };
+  for (const h of holes) counts[resultKind(h.strokes, h.par)] += 1;
+  const total = holes.length;
+  const pct = {};
+  for (const k of Object.keys(counts)) pct[k] = total ? Math.round((counts[k] / total) * 100) : 0;
+  return { total_holes: total, counts, pct };
+}
+
+// Rodadas completas (18 buracos) em ordem cronológica, últimas 12.
+// trend_delta: média das 5 mais recentes menos a das 5 anteriores (negativo = melhorou).
+function buildTrend(rounds) {
+  const full = rounds.filter((r) => r.full).sort((a, b) => new Date(a.played_at) - new Date(b.played_at));
+  const last = full.slice(-12).map((r) => ({ played_at: r.played_at, kind: r.kind, course_name: r.course_name, gross: r.gross, to_par: r.to_par }));
+  let delta = null;
+  if (full.length >= 10) {
+    const recent = full.slice(-5).map((r) => r.to_par);
+    const before = full.slice(-10, -5).map((r) => r.to_par);
+    delta = r1(avg(recent) - avg(before));
+  }
+  return { rounds: last, delta_last5: delta };
+}
+
+// Saldo médio por volta (9 buracos) — ida (1-9) x volta (10-18).
+function buildFrontBack(holes) {
+  const front = holes.filter((h) => Number(h.hole_number) <= 9).map((h) => Number(h.strokes) - Number(h.par));
+  const back = holes.filter((h) => Number(h.hole_number) >= 10).map((h) => Number(h.strokes) - Number(h.par));
+  return {
+    front: { per_nine: front.length ? r1(avg(front) * 9) : null, holes_count: front.length },
+    back: { per_nine: back.length ? r1(avg(back) * 9) : null, holes_count: back.length },
+  };
+}
+
+// Saldo médio por rodada completa, separado por treino e torneio.
+function buildByKind(rounds) {
+  const out = {};
+  for (const kind of ["training", "tournament"]) {
+    const full = rounds.filter((r) => r.full && r.kind === kind);
+    out[kind] = { rounds: full.length, avg_to_par: r1(avg(full.map((r) => r.to_par))), avg_gross: r1(avg(full.map((r) => r.gross))) };
+  }
+  return out;
+}
+
+// Melhores buracos: menor média de (tacadas - par), mínimo 3 vezes jogado.
+function aggregateBestHoles(holes, exclude) {
+  const skip = new Set(exclude.map((h) => `${h.course_name}::${h.hole_number}`));
+  const map = new Map();
+  for (const h of holes) {
+    const key = `${h.course_id}::${h.hole_number}`;
+    let b = map.get(key);
+    if (!b) { b = { course_name: h.course_name || "Campo sem nome", hole_number: h.hole_number, par: Number(h.par), diffs: [] }; map.set(key, b); }
+    b.diffs.push(Number(h.strokes) - Number(h.par));
+  }
+  return Array.from(map.values())
+    .filter((x) => x.diffs.length >= 3 && !skip.has(`${x.course_name}::${x.hole_number}`))
+    .map((x) => ({ course_name: x.course_name, hole_number: x.hole_number, par: x.par, avg_diff: Number(avg(x.diffs).toFixed(2)), rounds: x.diffs.length }))
+    .sort((a, b) => a.avg_diff - b.avg_diff)
+    .slice(0, 3);
 }
 
 function emptyResponse(period) {
@@ -191,7 +310,13 @@ function emptyResponse(period) {
       { par: 5, avg_diff: 0, holes_count: 0 },
     ],
     hardest_holes: [],
+    best_holes: [],
     insight: null,
+    summary: { rounds: 0, trainings: 0, tournaments: 0, full_rounds: 0, avg_gross: null, avg_to_par: null, best: null, birdies: 0, birdies_per_round: 0 },
+    distribution: { total_holes: 0, counts: { eagle_plus: 0, birdie: 0, par: 0, bogey: 0, double_plus: 0 }, pct: { eagle_plus: 0, birdie: 0, par: 0, bogey: 0, double_plus: 0 } },
+    trend: { rounds: [], delta_last5: null },
+    front_back: { front: { per_nine: null, holes_count: 0 }, back: { per_nine: null, holes_count: 0 } },
+    by_kind: { training: { rounds: 0, avg_to_par: null, avg_gross: null }, tournament: { rounds: 0, avg_to_par: null, avg_gross: null } },
   };
 }
 
@@ -216,6 +341,7 @@ exports.getMyPerformance = async (req, res) => {
     const by_par = aggregateByPar(holes);
     const hardest_holes = aggregateHardestHoles(holes);
     const insight = buildInsight(by_par);
+    const playedRounds = buildRounds(holes);
 
     // Aviso quando a base é pequena (< 10 rodadas) — front pode mostrar rodapé.
     res.json({
@@ -225,7 +351,13 @@ exports.getMyPerformance = async (req, res) => {
       min_rounds_notice: rounds.length < 10,
       by_par,
       hardest_holes,
+      best_holes: aggregateBestHoles(holes, hardest_holes),
       insight,
+      summary: buildSummary(playedRounds, holes),
+      distribution: buildDistribution(holes),
+      trend: buildTrend(playedRounds),
+      front_back: buildFrontBack(holes),
+      by_kind: buildByKind(playedRounds),
     });
   } catch (err) {
     console.error("Erro ao gerar performance:", err);

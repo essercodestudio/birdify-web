@@ -772,66 +772,59 @@ exports.getTrainingScorecard = async (req, res) => {
 };
 
 exports.getPlayerHistory = async (req, res) => {
+  // Onda 4 (2026-11-24): histórico é só do próprio jogador (antes aceitava
+  // qualquer :userId da URL) e torneios voltaram a aparecer — a query antiga
+  // filtrava status 'finalizado' e lia t.date (inexistente); o erro era
+  // engolido e a lista vinha sempre vazia.
   try {
-    const { userId } = req.params;
+    const me = req.user.id;
+    if (Number(req.params.userId) !== Number(me))
+      return res.status(403).json({ error: "Acesso negado." });
     const cid = clubId(req);
 
-    let trainings = [];
-    try {
-      const [rows] = await db.execute(
-        `SELECT
-           tg.id,
-           tg.group_name,
-           DATE_FORMAT(tg.created_at, '%d/%m/%Y')                     AS date,
-           COALESCE(SUM(ts.strokes), 0)                               AS total_strokes,
-           COUNT(DISTINCT ts.hole_number)                             AS holes_played,
-           COALESCE(SUM(ts.strokes - COALESCE(h.par, ch.par, 4)), 0) AS score_to_par
-         FROM training_groups tg
-         JOIN  training_participants tp ON tp.group_id = tg.id AND tp.user_id = ? AND tp.confirmation_status = 'confirmado'
-         LEFT JOIN training_scores ts  ON ts.group_id = tg.id AND ts.user_id = ?
-         LEFT JOIN holes h             ON h.course_id = tg.course_id AND h.hole_number = ts.hole_number
-         LEFT JOIN course_holes ch     ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
-         WHERE tg.club_id = ? AND tg.status = 'finalizado'
-         GROUP BY tg.id, tg.group_name, tg.created_at
-         ORDER BY tg.created_at DESC`,
-        [userId, userId, cid],
-      );
-      trainings = rows;
-    } catch (_) {
-      const [rows] = await db.execute(
-        `SELECT
-           tg.id,
-           tg.group_name,
-           DATE_FORMAT(tg.created_at, '%d/%m/%Y') AS date,
-           COALESCE(SUM(ts.strokes), 0)           AS total_strokes,
-           COUNT(DISTINCT ts.hole_number)         AS holes_played,
-           0                                      AS score_to_par
-         FROM training_groups tg
-         JOIN  training_participants tp ON tp.group_id = tg.id AND tp.user_id = ? AND tp.confirmation_status = 'confirmado'
-         LEFT JOIN training_scores ts  ON ts.group_id = tg.id AND ts.user_id = ?
-         WHERE tg.club_id = ? AND tg.status = 'finalizado'
-         GROUP BY tg.id, tg.group_name, tg.created_at
-         ORDER BY tg.created_at DESC`,
-        [userId, userId, cid],
-      );
-      trainings = rows;
-    }
+    const [trainings] = await db.execute(
+      `SELECT
+         tg.id,
+         tg.group_name,
+         c.name                                                     AS course_name,
+         DATE_FORMAT(tg.created_at, '%d/%m/%Y')                     AS date,
+         COALESCE(SUM(ts.strokes), 0)                               AS total_strokes,
+         COUNT(DISTINCT ts.hole_number)                             AS holes_played,
+         COALESCE(SUM(ts.strokes - COALESCE(h.par, ch.par, 4)), 0) AS score_to_par
+       FROM training_groups tg
+       JOIN  training_participants tp ON tp.group_id = tg.id AND tp.user_id = ? AND tp.confirmation_status = 'confirmado'
+       LEFT JOIN courses c           ON c.id = tg.course_id
+       LEFT JOIN training_scores ts  ON ts.group_id = tg.id AND ts.user_id = ?
+       LEFT JOIN holes h             ON h.course_id = tg.course_id AND h.hole_number = ts.hole_number
+       LEFT JOIN course_holes ch     ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
+       WHERE tg.club_id = ? AND tg.status = 'finalizado'
+       GROUP BY tg.id, tg.group_name, c.name, tg.created_at
+       ORDER BY tg.created_at DESC`,
+      [me, me, cid],
+    );
 
-    let tournaments = [];
-    try {
-      const [rows] = await db.execute(
-        `SELECT
-           t.id,
-           t.name,
-           COALESCE(DATE_FORMAT(t.date, '%d/%m/%Y'), DATE_FORMAT(t.created_at, '%d/%m/%Y')) AS date
-         FROM tournaments t
-         JOIN inscriptions i ON i.tournament_id = t.id AND i.user_id = ?
-         WHERE t.club_id = ? AND t.status = 'finalizado'
-         ORDER BY t.id DESC`,
-        [userId, cid],
-      );
-      tournaments = rows;
-    } catch (_) {}
+    const [tournaments] = await db.execute(
+      `SELECT
+         t.id,
+         t.name,
+         t.total_rounds,
+         t.modality,
+         c.name                                                     AS course_name,
+         DATE_FORMAT(t.start_date, '%d/%m/%Y')                      AS date,
+         COALESCE(SUM(s.strokes), 0)                                AS total_strokes,
+         COUNT(s.id)                                                AS holes_played,
+         COALESCE(SUM(s.strokes - COALESCE(h.par, ch.par, 4)), 0)  AS score_to_par
+       FROM tournaments t
+       JOIN inscriptions i      ON i.tournament_id = t.id AND i.user_id = ?
+       LEFT JOIN courses c      ON c.id = t.course_id
+       LEFT JOIN scores s       ON s.tournament_id = t.id AND s.user_id = ?
+       LEFT JOIN holes h        ON h.course_id = t.course_id AND h.hole_number = s.hole_number
+       LEFT JOIN course_holes ch ON ch.course_id = t.course_id AND ch.hole_number = s.hole_number
+       WHERE t.club_id = ? AND t.status = 'concluido'
+       GROUP BY t.id, t.name, t.total_rounds, t.modality, c.name, t.start_date
+       ORDER BY t.start_date DESC`,
+      [me, me, cid],
+    );
 
     res.json({ trainings, tournaments });
   } catch (error) {
