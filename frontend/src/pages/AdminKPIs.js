@@ -6,7 +6,6 @@ import { getUser } from '../services/authStorage';
 import { useBirdifyTheme } from '../hooks/useBirdifyTheme';
 import AdminNavMenu from '../components/AdminNavMenu';
 import {
-  LuChartBar,
   LuRocket,
   LuUsers,
   LuUser,
@@ -165,9 +164,8 @@ function AdminKPIs() {
         {/* Header */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 26, fontWeight: 800, color: theme.textMain, display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>
-              <LuChartBar size={24} color={theme.accent} />
-              Painel do Gestor
+            <h1 style={{ fontSize: 28, fontWeight: 700, color: theme.textMain, margin: 0, letterSpacing: -0.4 }}>
+              Painel
             </h1>
             <p style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
               Última atualização: {fmtDateTimeBR(data?.updated_at)}
@@ -182,6 +180,33 @@ function AdminKPIs() {
             </button>
           </div>
         </div>
+
+        {/* Precisa da sua atenção (modo A · Onda 5) */}
+        {data?.pendencias && (data.pendencias.inscricoes_pendentes > 0 || data.pendencias.treino_alertas > 0) && (
+          <section aria-label="Precisa da sua atenção" style={{ backgroundColor: theme.card, border: '1px solid #fbbf24', borderRadius: 14, padding: 18, marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 600, color: theme.textMain }}>Precisa da sua atenção</h2>
+            {[
+              data.pendencias.inscricoes_pendentes > 0 && {
+                titulo: `${data.pendencias.inscricoes_pendentes} ${data.pendencias.inscricoes_pendentes === 1 ? 'inscrição aguardando' : 'inscrições aguardando'} aprovação`,
+                detalhe: 'Abra o torneio e aprove ou recuse na aba Inscrições.',
+                acao: 'Ver torneios', ir: () => navigate('/dashboard'),
+              },
+              data.pendencias.treino_alertas > 0 && {
+                titulo: `${data.pendencias.treino_alertas} ${data.pendencias.treino_alertas === 1 ? 'partida de treino precisa' : 'partidas de treino precisam'} da sua decisão`,
+                detalhe: 'Alguém disse que não jogou ou o prazo de 48h para confirmar venceu.',
+                acao: 'Resolver', ir: () => navigate('/admin/treinos'),
+              },
+            ].filter(Boolean).map((p, i) => (
+              <div key={p.titulo} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '12px 0', borderTop: i ? `1px solid ${theme.border}` : 'none' }}>
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 320px', minWidth: 0 }}>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: theme.textMain }}>{p.titulo}</span>
+                  <span style={{ fontSize: 12, color: theme.textMuted }}>{p.detalhe}</span>
+                </span>
+                <button onClick={p.ir} style={{ height: 36, padding: '0 14px', borderRadius: 8, border: 'none', backgroundColor: theme.accent, color: theme.accentContrast, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{p.acao}</button>
+              </div>
+            ))}
+          </section>
+        )}
 
         {/* Onboarding checklist — só aparece se ainda tem passo pendente */}
         {onboarding && onboarding.progress.percent < 100 && (

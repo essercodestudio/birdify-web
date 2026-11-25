@@ -123,6 +123,11 @@ function Dashboard() {
   const [selectedCategories, setSelectedCategories] = useState([]);
 
   const [isEditing, setIsEditing] = useState(false);
+  // Modo A (Onda 5, 2026-11-24): a tela abre na lista; criar/editar vira
+  // formulário em 5 passos. Toda a lógica e os campos são os mesmos de antes.
+  const [view, setView] = useState('lista');      // 'lista' | 'form'
+  const [step, setStep] = useState(1);            // 1..5
+  const [listTab, setListTab] = useState('abertos');
   const [editTournamentId, setEditTournamentId] = useState(null);
 
   // Item 5 · commit 3 (2026-08-28): torneio multi-rodada.
@@ -464,6 +469,7 @@ function Dashboard() {
       }
       setIsEditing(true);
       setEditTournamentId(t.id);
+      setView('form'); setStep(1);
       window.scrollTo(0, 0);
     } catch (error) { alert('Erro ao carregar dados.'); }
   };
@@ -482,6 +488,7 @@ function Dashboard() {
     setCoverImagePath(''); setEventSummary(''); setInfoContent('');
     setScheduleContent(''); setPrizesContent(''); setRulesContent('');
     setIsEditing(false); setEditTournamentId(null);
+    setView('lista'); setStep(1);
   };
 
   // Item 5 · commit 3 — helpers de multi-rodada
@@ -520,32 +527,159 @@ function Dashboard() {
   };
 
   const styles = {
-    container: { padding: '20px', backgroundColor: theme.bg, minHeight: '100vh', color: theme.textMain },
-    card: { backgroundColor: theme.card, padding: '25px', borderRadius: '15px', marginBottom: '25px', border: isEditing ? `1px solid ${theme.info}` : 'none' },
-    sectionTitle: { fontSize: '16px', color: theme.accent, fontWeight: 'bold', marginBottom: '15px', borderLeft: `4px solid ${theme.accent}`, paddingLeft: '10px' },
-    formGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px' },
-    inputGroup: { display: 'flex', flexDirection: 'column', gap: '8px' },
-    label: { fontSize: '13px', color: theme.textMuted, fontWeight: 'bold' },
-    input: { padding: '12px', borderRadius: '8px', border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: theme.textMain },
-    textarea: { padding: '12px', borderRadius: '8px', border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: theme.textMain, minHeight: '80px' },
-    btnPrimary: { backgroundColor: theme.accent, color: '#000', border: 'none', padding: '15px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginTop: '20px' },
-    btnAction: { padding: '8px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', color: '#fff' },
-    tournamentItem: { backgroundColor: theme.card, padding: '20px', borderRadius: '12px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }
+    container: { padding: '28px 32px 40px', backgroundColor: theme.bg, minHeight: '100vh', color: theme.textMain, boxSizing: 'border-box' },
+    card: { backgroundColor: theme.card, padding: '24px', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '18px' },
+    sectionTitle: { fontSize: '15px', color: theme.textMain, fontWeight: 600, marginBottom: '12px' },
+    formGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' },
+    inputGroup: { display: 'flex', flexDirection: 'column', gap: '6px' },
+    label: { fontSize: '12px', color: '#cbd5e1', fontWeight: 600, letterSpacing: '0.3px' },
+    input: { padding: '0 12px', minHeight: '44px', borderRadius: '10px', border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: theme.textMain, fontSize: '14px', boxSizing: 'border-box' },
+    textarea: { padding: '10px 12px', borderRadius: '10px', border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: theme.textMain, minHeight: '80px', fontSize: '14px', fontFamily: 'inherit' },
+    btnPrimary: { backgroundColor: theme.accent, color: '#052e16', border: 'none', height: '44px', padding: '0 22px', borderRadius: '10px', fontWeight: 700, fontSize: '14px', cursor: 'pointer' },
+    btnGhost: { backgroundColor: 'transparent', color: theme.textMain, border: '1px solid #475569', height: '36px', padding: '0 12px', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
+    btnAction: { padding: '8px 12px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', color: '#fff' },
   };
+
+
+  const STEP_LABELS = ['Básico', 'Formato', 'Inscrição', 'Página', 'Revisar'];
+  const courseName = (courses.find(c => String(c.id) === String(selectedCourseId)) || {}).name || '—';
+  const fmtInput = (v) => (v ? v.replace('T', ' às ').split('-').reverse().join('/').replace(/^(\d{2})\/(\d{2} às [\d:]+)\/(\d{4})$/, '$1/$3/$2') : '—');
+
+  // Confere o mínimo de cada passo antes de avançar.
+  const stepError = (n) => {
+    if (n === 1) {
+      if (!newTournamentName.trim()) return 'Informe o nome do torneio.';
+      if (!selectedCourseId) return 'Selecione o campo.';
+      if (!newTournamentDate) return 'Informe a data e a hora.';
+      if (multiRound && rounds.some(r => !r.round_date || !r.course_id)) return 'Preencha data e campo de todas as rodadas.';
+    }
+    if (n === 2 && scoringType !== 'result_points' && modality !== 'doubles' && selectedCategories.length === 0) {
+      return 'Escolha pelo menos 1 categoria.';
+    }
+    return null;
+  };
+  const goStep = (n) => {
+    for (let i = 1; i < n; i++) {
+      const err = stepError(i);
+      if (err) { alert(err); setStep(i); return; }
+    }
+    setStep(n);
+    window.scrollTo(0, 0);
+  };
+  const onFormSubmit = (e) => {
+    if (step < 5) { e.preventDefault(); goStep(step + 1); return; }
+    const err = stepError(1) || stepError(2);
+    if (err) { e.preventDefault(); alert(err); setStep(stepError(1) ? 1 : 2); return; }
+    handleSubmitTournament(e);
+  };
+
+  const abertos = tournaments.filter(t => t.status !== 'concluido');
+  const concluidos = tournaments.filter(t => t.status === 'concluido');
+  const listaAtual = listTab === 'abertos' ? abertos : concluidos;
+
+  const resumo = [
+    ['Nome', newTournamentName || '—'],
+    ['Campo', courseName],
+    ['Data', fmtInput(newTournamentDate)],
+    ['Rodadas', multiRound ? `${rounds.length} rodadas` : '1 rodada'],
+    ['Saída', format === 'tee_time' ? 'Tee time' : 'Shotgun'],
+    ['Modalidade', modality === 'doubles' ? 'Duplas' : 'Individual'],
+    ['Marcação', scoringType === 'result_points' ? 'Pontos por resultado' : 'Tacadas'],
+    ['Handicap', askHandicap ? 'Pedir' : 'Não pedir'],
+    ['Categorias', modality === 'doubles' || scoringType === 'result_points' ? 'Fixas' : (selectedCategories.length ? `${selectedCategories.length} escolhida(s)` : '—')],
+    ['Valor', fee || 'Grátis'],
+    ['Inscrições até', fmtInput(registrationDeadline)],
+  ];
 
   return (
     <div style={styles.container}>
       <style>{`@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }`}</style>
       <AdminNavMenu />
-      <h1 style={{fontSize: '24px', margin: '0 0 20px 0'}}>Painel do Organizador</h1>
+      <div style={{ maxWidth: 1180, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
 
-      <div style={styles.card}>
-        <h2 style={{color: isEditing ? theme.info : theme.gold, marginTop: 0}}>
-          {isEditing ? 'Editar Torneio' : 'Novo Torneio'}
-        </h2>
+      {view === 'lista' ? (
+        <>
+          <header style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 13, color: theme.textMuted }}>Jogo</span>
+              <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: -0.4 }}>Torneios</h1>
+            </div>
+            <button type="button" onClick={() => { handleCancelEdit(); setView('form'); setStep(1); }} style={styles.btnPrimary}>
+              + Novo torneio
+            </button>
+          </header>
 
-        <form onSubmit={handleSubmitTournament}>
-          <div style={styles.sectionTitle}>1. INFORMAÇÕES BÁSICAS</div>
+          <div role="tablist" aria-label="Filtro" style={{ display: 'flex', alignSelf: 'flex-start', backgroundColor: theme.card, borderRadius: 10, padding: 4, gap: 4 }}>
+            {[{ id: 'abertos', label: `Abertos (${abertos.length})` }, { id: 'concluidos', label: `Concluídos (${concluidos.length})` }].map(tb => (
+              <button key={tb.id} role="tab" aria-selected={listTab === tb.id} onClick={() => setListTab(tb.id)}
+                style={{ height: 34, padding: '0 14px', border: 'none', borderRadius: 7, fontSize: 13, cursor: 'pointer', backgroundColor: listTab === tb.id ? theme.cardLight : 'transparent', color: listTab === tb.id ? '#f8fafc' : theme.textMuted, fontWeight: listTab === tb.id ? 600 : 500 }}>
+                {tb.label}
+              </button>
+            ))}
+          </div>
+
+          {listaAtual.length === 0 && (
+            <div style={{ ...styles.card, alignItems: 'center', color: theme.textMuted, fontSize: 14 }}>
+              {listTab === 'abertos' ? 'Nenhum torneio aberto. Crie o primeiro em "Novo torneio".' : 'Nenhum torneio concluído ainda.'}
+            </div>
+          )}
+
+          {listaAtual.map(t => {
+            const hoje = isToday(t.start_date) && t.status !== 'concluido';
+            return (
+              <div key={t.id} style={{ backgroundColor: theme.card, borderRadius: 14, padding: '16px 18px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
+                <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 16, fontWeight: 600 }}>{t.name}</span>
+                    {hoje && <span style={{ backgroundColor: '#fbbf24', color: '#0f172a', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, animation: 'pulse 1.5s infinite' }}>Ao vivo</span>}
+                    {t.status === 'concluido' && <span style={{ backgroundColor: theme.cardLight, color: '#cbd5e1', fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999 }}>Concluído</span>}
+                  </div>
+                  <span style={{ fontSize: 13, color: theme.textMuted, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <LuCalendarDays size={14} aria-hidden /> {fmtBR(t.start_date)}
+                    <span aria-hidden>·</span>
+                    <LuMapPin size={14} aria-hidden /> {t.course_name || 'Local não definido'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <button type="button" onClick={() => navigate(`/tournament/${t.id}`)} style={{ ...styles.btnPrimary, height: 36, padding: '0 14px', fontSize: 13 }}>Gerenciar</button>
+                  <button type="button" onClick={() => handleEditClick(t.id)} style={styles.btnGhost}>Editar</button>
+                  <button type="button" onClick={() => navigate(`/leaderboard/${t.id}`)} style={styles.btnGhost}>Classificação</button>
+                  <button type="button" onClick={() => handleCopyLink(t.id)} style={styles.btnGhost}><LuLink size={13} aria-hidden /> Link</button>
+                  <button type="button" onClick={() => handleExport(t.id)} style={styles.btnGhost}>Excel</button>
+                  <button type="button" onClick={() => handleToggleStatus(t.id, t.status)} style={styles.btnGhost}>{t.status === 'concluido' ? 'Reabrir' : 'Concluir'}</button>
+                  <button type="button" onClick={() => handleDeleteTournament(t.id, t.name)} aria-label={`Excluir ${t.name}`} title="Excluir" style={{ ...styles.btnGhost, color: '#f87171', borderColor: '#7f1d1d' }}><LuTrash2 size={14} /></button>
+                </div>
+              </div>
+            );
+          })}
+        </>
+      ) : (
+        <>
+          <header style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <button type="button" onClick={handleCancelEdit} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', color: theme.textMuted, fontSize: 13, cursor: 'pointer', padding: '4px 0' }}>← Torneios</button>
+            <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: -0.4 }}>{isEditing ? 'Editar torneio' : 'Novo torneio'}</h1>
+          </header>
+
+          <ol aria-label="Passos" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {STEP_LABELS.map((label, i) => {
+              const n = i + 1; const atual = n === step; const feito = n < step;
+              return (
+                <li key={label}>
+                  <button type="button" onClick={() => goStep(n)} aria-current={atual ? 'step' : undefined}
+                    style={{ height: 40, padding: '0 14px 0 6px', borderRadius: 999, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, border: `1px solid ${atual ? theme.accent : theme.cardLight}`, backgroundColor: atual ? theme.card : 'transparent', color: atual ? '#f8fafc' : theme.textMuted, fontWeight: atual ? 600 : 500 }}>
+                    <span style={{ width: 28, height: 28, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, backgroundColor: atual || feito ? theme.accent : theme.cardLight, color: atual || feito ? '#052e16' : '#cbd5e1' }}>{n}</span>
+                    {label}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
+            <form onSubmit={onFormSubmit} style={{ flex: '999 1 480px', minWidth: 0, ...styles.card }}>
+              {step === 1 && (
+                <>
+                  <div style={styles.sectionTitle}>Informações básicas</div>
           <div style={styles.formGrid}>
             <div style={styles.inputGroup}>
               <label style={styles.label}>NOME DO TORNEIO</label>
@@ -566,44 +700,6 @@ function Dashboard() {
               <label style={styles.label}>DATA E HORA (Horário de Brasília)</label>
               <input style={styles.input} type="datetime-local" value={newTournamentDate} onChange={e => setNewTournamentDate(e.target.value)} min={isEditing ? undefined : nowLocalInput()} max="2035-12-31T23:59" required />
             </div>
-          </div>
-
-          {/* Formato do torneio: define como os grupos saem do campo. Muda a UI
-              do TournamentManager (buraco escolhível vs horário editável). */}
-          <div style={{...styles.inputGroup, marginTop: '20px'}}>
-            <label style={styles.label}>FORMATO DO TORNEIO</label>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              {[
-                { value: 'shotgun',  label: 'Shotgun',  hint: 'Todos ao mesmo tempo, cada grupo em um buraco diferente' },
-                { value: 'tee_time', label: 'Tee time', hint: 'Todos do buraco 1, em horários escalonados' },
-              ].map(opt => {
-                const active = format === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setFormat(opt.value)}
-                    style={{
-                      flex: 1, minWidth: 180,
-                      padding: '14px', borderRadius: 8,
-                      border: `1px solid ${active ? theme.accent : theme.cardLight}`,
-                      backgroundColor: active ? theme.accent : theme.bg,
-                      color: active ? '#000' : theme.textMuted,
-                      cursor: 'pointer', textAlign: 'left',
-                      fontWeight: active ? 800 : 600,
-                    }}
-                  >
-                    <div style={{ fontSize: 14 }}>{opt.label}</div>
-                    <div style={{ fontSize: 11, opacity: 0.85, marginTop: 4, fontWeight: 600 }}>{opt.hint}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div style={{...styles.inputGroup, marginTop: '20px'}}>
-            <label style={styles.label}>DESCRIÇÃO / REGRAS</label>
-            <textarea style={styles.textarea} value={description} onChange={e => setDescription(e.target.value)} />
           </div>
 
           {/* Item 5 · commit 3 — MULTI-RODADA */}
@@ -697,6 +793,49 @@ function Dashboard() {
                 ))}
               </div>
             )}
+          </div>
+
+          <div style={{...styles.inputGroup, marginTop: '20px'}}>
+            <label style={styles.label}>DESCRIÇÃO / REGRAS</label>
+            <textarea style={styles.textarea} value={description} onChange={e => setDescription(e.target.value)} />
+          </div>
+
+                </>
+              )}
+              {step === 2 && (
+                <>
+                  <div style={styles.sectionTitle}>Formato do torneio</div>
+          {/* Formato do torneio: define como os grupos saem do campo. Muda a UI
+              do TournamentManager (buraco escolhível vs horário editável). */}
+          <div style={{...styles.inputGroup, marginTop: '20px'}}>
+            <label style={styles.label}>FORMATO DO TORNEIO</label>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              {[
+                { value: 'shotgun',  label: 'Shotgun',  hint: 'Todos ao mesmo tempo, cada grupo em um buraco diferente' },
+                { value: 'tee_time', label: 'Tee time', hint: 'Todos do buraco 1, em horários escalonados' },
+              ].map(opt => {
+                const active = format === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setFormat(opt.value)}
+                    style={{
+                      flex: 1, minWidth: 180,
+                      padding: '14px', borderRadius: 8,
+                      border: `1px solid ${active ? theme.accent : theme.cardLight}`,
+                      backgroundColor: active ? theme.accent : theme.bg,
+                      color: active ? '#000' : theme.textMuted,
+                      cursor: 'pointer', textAlign: 'left',
+                      fontWeight: active ? 800 : 600,
+                    }}
+                  >
+                    <div style={{ fontSize: 14 }}>{opt.label}</div>
+                    <div style={{ fontSize: 11, opacity: 0.85, marginTop: 4, fontWeight: 600 }}>{opt.hint}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Onda B · commit 3.8 — MODALIDADE (Individual vs Duplas) */}
@@ -878,7 +1017,7 @@ function Dashboard() {
               color: theme.textMuted, fontSize: 13,
             }}>
               <div style={{ color: theme.textMain, fontWeight: 700, marginBottom: 6 }}>
-                2. CATEGORIAS
+                Categorias
               </div>
               Torneio em Duplas usa 4 categorias fixas derivadas dos gêneros dos jogadores: <strong style={{ color: theme.textMain }}>Livre</strong> (todas), <strong style={{ color: theme.textMain }}>Masculina</strong> (2 homens), <strong style={{ color: theme.textMain }}>Feminina</strong> (2 mulheres), <strong style={{ color: theme.textMain }}>Mista</strong> (1+1). Sem cadastro manual.
             </div>
@@ -889,13 +1028,13 @@ function Dashboard() {
               color: theme.textMuted, fontSize: 13,
             }}>
               <div style={{ color: theme.textMain, fontWeight: 700, marginBottom: 6 }}>
-                2. CATEGORIAS
+                Categorias
               </div>
               Torneio de Pontuação por Resultado usa categorias fixas <strong style={{ color: theme.textMain }}>Masculino</strong> e <strong style={{ color: theme.textMain }}>Feminino</strong> no leaderboard, sem subdivisão por handicap.
             </div>
           ) : (
             <>
-              <div style={{...styles.sectionTitle, marginTop: '30px'}}>2. CATEGORIAS</div>
+              <div style={{...styles.sectionTitle, marginTop: '30px'}}>Categorias</div>
               <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '10px'}}>
                 {defaultCategories.map(cat => (
                   <div key={cat} onClick={() => toggleCategory(cat)} style={{
@@ -909,7 +1048,12 @@ function Dashboard() {
             </>
           )}
 
-          <div style={{...styles.sectionTitle, marginTop: '30px'}}>3. INSCRIÇÃO E PAGAMENTO</div>
+                </>
+              )}
+              {step === 3 && (
+                <>
+                  <div style={styles.sectionTitle}>Inscrição e pagamento</div>
+
           
           <div style={styles.formGrid}>
             <div style={styles.inputGroup}>
@@ -940,53 +1084,12 @@ function Dashboard() {
             </div>
           </div>
 
-          <div style={{...styles.sectionTitle, marginTop: '30px'}}>4. PATROCINADORES</div>
-          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '15px', alignItems: 'end'}}>
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>NOME</label>
-              <input style={styles.input} placeholder="Nome do Patrocinador" value={sponsorName} onChange={e => setSponsorName(e.target.value)} />
-            </div>
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>LOGO (PNG/JPG até 3MB)</label>
-              <div style={{display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap'}}>
-                <label style={{display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 14px', backgroundColor: theme.cardLight, color: theme.textMain, border: `1px solid ${theme.cardLight}`, borderRadius: 8, cursor: sponsorUploading ? 'wait' : 'pointer', fontWeight: 700, fontSize: 12}}>
-                  <LuUpload size={13} />
-                  {sponsorUploading ? 'Enviando...' : (sponsorLogo ? 'Trocar' : 'Escolher arquivo')}
-                  <input type="file" accept="image/*" onChange={handleSponsorLogoUpload} disabled={sponsorUploading} style={{display: 'none'}} />
-                </label>
-                {sponsorLogo && (
-                  <div style={{display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px', backgroundColor: '#fff', borderRadius: 6}}>
-                    <img src={mediaUrl(sponsorLogo)} alt="preview" style={{maxHeight: 32, maxWidth: 80, objectFit: 'contain'}} />
-                    <button type="button" onClick={() => setSponsorLogo('')} title="Remover logo escolhido" style={{background: 'transparent', border: 'none', color: theme.danger, cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center'}}>
-                      <LuX size={12} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-            <button type="button" onClick={handleAddSponsor} disabled={!sponsorName.trim()} style={{...styles.btnAction, backgroundColor: sponsorName.trim() ? theme.info : theme.cardLight, height: '45px', cursor: sponsorName.trim() ? 'pointer' : 'not-allowed', opacity: sponsorName.trim() ? 1 : 0.6}}>+ ADICIONAR</button>
-          </div>
-          {sponsors.length > 0 && (
-            <div style={{display: 'flex', gap: '10px', marginTop: '15px', flexWrap: 'wrap'}}>
-              {sponsors.map((s, idx) => (
-                <div key={idx} style={{backgroundColor: theme.bg, padding: '5px 10px 5px 5px', borderRadius: '20px', border: `1px solid ${theme.cardLight}`, display: 'flex', alignItems: 'center', gap: '8px'}}>
-                  {s.image_url && (
-                    <div style={{width: 26, height: 26, borderRadius: '50%', backgroundColor: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0}}>
-                      <img src={mediaUrl(s.image_url)} alt={s.name} style={{maxWidth: '100%', maxHeight: '100%', objectFit: 'contain'}} />
-                    </div>
-                  )}
-                  <span style={{fontSize: '12px'}}>{s.name}</span>
-                  <button type="button" onClick={() => setSponsors(sponsors.filter((_, i) => i !== idx))} style={{background: 'none', border: 'none', color: theme.danger, cursor: 'pointer', fontWeight: 'bold'}}>X</button>
-                </div>
-              ))}
-            </div>
-          )}
+                </>
+              )}
+              {step === 4 && (
+                <>
+                  <div style={styles.sectionTitle}>Página do torneio</div>
 
-          {/* ── 5. CONTEÚDO DO EVENTO (Onda C · Fase C.5 · commit 3/3) ────────────
-              Alimenta a tela rica do jogador (Fase C.6): capa + eventSummary
-              como header, e 4 textareas viram accordions colapsáveis. Todos
-              opcionais — quando NULL/vazio a seção correspondente some da UI. */}
-          <div style={{...styles.sectionTitle, marginTop: '30px'}}>5. CONTEÚDO DO EVENTO</div>
 
           {/* Capa: só disponível em edição — precisa de tournament id pro upload */}
           <div style={{...styles.inputGroup, marginBottom: 20}}>
@@ -1049,67 +1152,83 @@ function Dashboard() {
               value={rulesContent} onChange={e => setRulesContent(e.target.value)} />
           </div>
 
-          <button type="submit" style={{...styles.btnPrimary, width: '100%', backgroundColor: isEditing ? theme.info : theme.accent}}>
-            {isEditing ? 'SALVAR ALTERAÇÕES' : 'PUBLICAR TORNEIO'}
-          </button>
-          {isEditing && <button type="button" onClick={handleCancelEdit} style={{...styles.btnAction, width: '100%', marginTop: '10px', padding: '15px', backgroundColor: theme.cardLight}}>CANCELAR EDIÇÃO</button>}
-        </form>
-      </div>
+                  <div style={{ ...styles.sectionTitle, marginTop: 12 }}>Patrocinadores do torneio</div>
 
-      <h3 style={{color: theme.textMuted, fontSize: '14px', letterSpacing: '1px', marginBottom: '15px', display: 'flex', alignItems: 'center', gap: 8}}>
-        <LuCalendarDays size={15} />
-        MEUS TORNEIOS
-      </h3>
-      {tournaments.map(t => {
-        const hoje = isToday(t.start_date) && t.status !== 'concluido';
-        return (
-        <div key={t.id} style={{...styles.tournamentItem, borderLeft: `6px solid ${hoje ? '#22d3ee' : t.status === 'concluido' ? theme.danger : theme.accent}`}}>
-          <div>
-            <div style={{display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap'}}>
-              <span style={{fontSize: '18px', fontWeight: 'bold'}}>{t.name}</span>
-              {hoje && (
-                <span style={{
-                  backgroundColor: '#22d3ee', color: '#000',
-                  fontSize: '10px', fontWeight: '900', padding: '3px 9px',
-                  borderRadius: '10px', letterSpacing: '1px', animation: 'pulse 1.5s infinite',
-                }}>
-                  AO VIVO
-                </span>
+          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '15px', alignItems: 'end'}}>
+            <div style={styles.inputGroup}>
+              <label style={styles.label}>NOME</label>
+              <input style={styles.input} placeholder="Nome do Patrocinador" value={sponsorName} onChange={e => setSponsorName(e.target.value)} />
+            </div>
+            <div style={styles.inputGroup}>
+              <label style={styles.label}>LOGO (PNG/JPG até 3MB)</label>
+              <div style={{display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap'}}>
+                <label style={{display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 14px', backgroundColor: theme.cardLight, color: theme.textMain, border: `1px solid ${theme.cardLight}`, borderRadius: 8, cursor: sponsorUploading ? 'wait' : 'pointer', fontWeight: 700, fontSize: 12}}>
+                  <LuUpload size={13} />
+                  {sponsorUploading ? 'Enviando...' : (sponsorLogo ? 'Trocar' : 'Escolher arquivo')}
+                  <input type="file" accept="image/*" onChange={handleSponsorLogoUpload} disabled={sponsorUploading} style={{display: 'none'}} />
+                </label>
+                {sponsorLogo && (
+                  <div style={{display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px', backgroundColor: '#fff', borderRadius: 6}}>
+                    <img src={mediaUrl(sponsorLogo)} alt="preview" style={{maxHeight: 32, maxWidth: 80, objectFit: 'contain'}} />
+                    <button type="button" onClick={() => setSponsorLogo('')} title="Remover logo escolhido" style={{background: 'transparent', border: 'none', color: theme.danger, cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center'}}>
+                      <LuX size={12} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+            <button type="button" onClick={handleAddSponsor} disabled={!sponsorName.trim()} style={{...styles.btnAction, backgroundColor: sponsorName.trim() ? theme.info : theme.cardLight, height: '45px', cursor: sponsorName.trim() ? 'pointer' : 'not-allowed', opacity: sponsorName.trim() ? 1 : 0.6}}>+ ADICIONAR</button>
+          </div>
+          {sponsors.length > 0 && (
+            <div style={{display: 'flex', gap: '10px', marginTop: '15px', flexWrap: 'wrap'}}>
+              {sponsors.map((s, idx) => (
+                <div key={idx} style={{backgroundColor: theme.bg, padding: '5px 10px 5px 5px', borderRadius: '20px', border: `1px solid ${theme.cardLight}`, display: 'flex', alignItems: 'center', gap: '8px'}}>
+                  {s.image_url && (
+                    <div style={{width: 26, height: 26, borderRadius: '50%', backgroundColor: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0}}>
+                      <img src={mediaUrl(s.image_url)} alt={s.name} style={{maxWidth: '100%', maxHeight: '100%', objectFit: 'contain'}} />
+                    </div>
+                  )}
+                  <span style={{fontSize: '12px'}}>{s.name}</span>
+                  <button type="button" onClick={() => setSponsors(sponsors.filter((_, i) => i !== idx))} style={{background: 'none', border: 'none', color: theme.danger, cursor: 'pointer', fontWeight: 'bold'}}>X</button>
+                </div>
+              ))}
+            </div>
+          )}
+
+                </>
               )}
-            </div>
-            <div style={{fontSize: '13px', color: theme.textMuted, marginTop: '4px', display: 'flex', alignItems: 'center', gap: 6}}>
-              <LuMapPin size={13} />
-              {t.course_name || 'Local não definido'} {t.course_city ? `- ${t.course_city}/${t.course_state}` : ''}
-            </div>
-            <div style={{fontSize: '12px', color: hoje ? '#22d3ee' : theme.textMuted, marginTop: '2px', fontWeight: hoje ? 'bold' : 'normal', display: 'flex', alignItems: 'center', gap: 6}}>
-              <LuCalendarDays size={13} />
-              {fmtBR(t.start_date)}
-            </div>
-            <div style={{marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap'}}>
-              <span style={{backgroundColor: t.status === 'concluido' ? theme.danger : theme.accent, color: '#000', fontSize: '10px', padding: '3px 8px', borderRadius: '10px', fontWeight: 'bold'}}>
-                {t.status === 'concluido' ? 'FINALIZADO' : 'ATIVO'}
-              </span>
-            </div>
+              {step === 5 && (
+                <>
+                  <div style={styles.sectionTitle}>Revisar e {isEditing ? 'salvar' : 'publicar'}</div>
+                  <div style={{ color: '#cbd5e1', fontSize: 14, lineHeight: 1.5, backgroundColor: theme.bg, borderRadius: 12, padding: 16 }}>
+                    Confira o resumo ao lado. {isEditing ? 'As alterações aparecem na hora para os jogadores.' : 'Depois de publicar, o torneio aparece no app dos jogadores do clube. Para colocar a imagem de capa, edite o torneio depois de publicado.'}
+                  </div>
+                </>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderTop: `1px solid ${theme.cardLight}`, paddingTop: 18, marginTop: 6 }}>
+                {step > 1
+                  ? <button type="button" onClick={() => setStep(step - 1)} style={{ ...styles.btnGhost, height: 44, padding: '0 18px' }}>Voltar</button>
+                  : <button type="button" onClick={handleCancelEdit} style={{ ...styles.btnGhost, height: 44, padding: '0 18px' }}>Cancelar</button>}
+                <button type="submit" style={styles.btnPrimary}>
+                  {step < 5 ? 'Continuar' : isEditing ? 'Salvar alterações' : 'Publicar torneio'}
+                </button>
+              </div>
+            </form>
+
+            <aside aria-label="Resumo" style={{ flex: '1 1 280px', backgroundColor: theme.card, borderRadius: 16, padding: 20, display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>Resumo</span>
+              {resumo.map(([k, v]) => (
+                <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, padding: '8px 0', borderTop: `1px solid ${theme.cardLight}` }}>
+                  <span style={{ color: theme.textMuted }}>{k}</span>
+                  <span style={{ fontWeight: 600, textAlign: 'right', overflowWrap: 'anywhere' }}>{v}</span>
+                </div>
+              ))}
+            </aside>
           </div>
-          <div style={{display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end'}}>
-            <button onClick={() => handleCopyLink(t.id)} style={{...styles.btnAction, backgroundColor: '#fff', color: '#000'}}>
-              <LuLink size={12} style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />
-              LINK
-            </button>
-            <button onClick={() => handleToggleStatus(t.id, t.status)} style={{...styles.btnAction, backgroundColor: t.status === 'concluido' ? theme.gold : theme.accent, color: '#000'}}>
-                {t.status === 'concluido' ? 'REABRIR' : 'CONCLUIR'}
-            </button>
-            <button onClick={() => handleEditClick(t.id)} style={{...styles.btnAction, backgroundColor: theme.info}}>EDITAR</button>
-            <button onClick={() => navigate(`/tournament/${t.id}`)} style={{...styles.btnAction, backgroundColor: theme.cardLight}}>GRUPOS</button>
-            <button onClick={() => navigate(`/leaderboard/${t.id}`)} style={{...styles.btnAction, backgroundColor: theme.gold, color: '#000'}}>RANKING</button>
-            <button onClick={() => handleExport(t.id)} style={{...styles.btnAction, backgroundColor: '#10b981'}}>EXCEL</button>
-            <button onClick={() => handleDeleteTournament(t.id, t.name)} style={{...styles.btnAction, backgroundColor: theme.danger}}>
-              <LuTrash2 size={13} />
-            </button>
-          </div>
-        </div>
-        );
-      })}
+        </>
+      )}
+      </div>
     </div>
   );
 }

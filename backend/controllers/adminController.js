@@ -132,9 +132,29 @@ exports.getDashboardKPIs = async (req, res) => {
       ),
     ]);
 
+    // Pendências pro card "Precisa da sua atenção" (modo A · Onda 5).
+    const [[inscPend]] = await db.query(
+      `SELECT COUNT(*) AS n FROM inscriptions i
+         JOIN tournaments t ON t.id = i.tournament_id
+        WHERE t.club_id = ? AND t.status = 'OPEN' AND i.status = 'PENDING'`,
+      [cid]
+    );
+    const [[treinoAlertas]] = await db.query(
+      `SELECT COUNT(*) AS n FROM training_participants tp
+         JOIN training_groups tg ON tg.id = tp.group_id
+        WHERE tg.club_id = ? AND tg.status = 'finalizado' AND tp.admin_resolved_at IS NULL
+          AND ((tp.confirmation_status = 'recusado' AND tp.responded_at IS NOT NULL)
+            OR (tp.confirmation_status = 'pendente' AND NOW() > TIMESTAMPADD(HOUR, ${CONFIRM_HOURS}, tg.created_at)))`,
+      [cid]
+    );
+
     res.json({
       club_id: cid,
       updated_at: new Date().toISOString(),
+      pendencias: {
+        inscricoes_pendentes: Number(inscPend?.n || 0),
+        treino_alertas: Number(treinoAlertas?.n || 0),
+      },
       kpis: {
         socios_ativos_30d: Number(ativosRows[0]?.n || 0),
         socios_total: Number(socioTotalRows[0]?.n || 0),

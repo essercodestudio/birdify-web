@@ -4,6 +4,7 @@ import api from "../services/api";
 import { useParams, useNavigate } from "react-router-dom";
 import { downloadFile } from "../services/download";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
+import AdminNavMenu from "../components/AdminNavMenu";
 import { formatDuplaFromPlayers, formatPlayerShort } from "../utils/duplaName";
 import {
   LuArrowLeft,
@@ -44,6 +45,8 @@ function TournamentManager() {
   const [allDuplas, setAllDuplas] = useState([]);
 
   const [tab, setTab] = useState("ALL");
+  // Modo A (Onda 5): uma tarefa por vez — Inscrições ou Grupos e saídas.
+  const [secao, setSecao] = useState("inscricoes");
   const [search, setSearch] = useState("");
 
   const [showManualModal, setShowManualModal] = useState(false);
@@ -419,7 +422,8 @@ function TournamentManager() {
   // ── estilos ──────────────────────────────────────────────────────────────
   const s = {
     container: {
-      padding: theme.space[5],
+      padding: "28px 32px 40px",
+      boxSizing: "border-box",
       backgroundColor: theme.bg,
       minHeight: "100vh",
       color: theme.textMain,
@@ -823,20 +827,54 @@ function TournamentManager() {
 
   return (
     <div style={s.container}>
-      <div style={s.header}>
-        <h1 style={{ ...theme.text.h1, margin: 0 }}>Birdify Admin</h1>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {/* Onda B · Commit 3.15: fluxo de duplas agora e inline nos cards de
-              grupo. Ex-botao "Gerenciar Duplas" removido — AdminDuplasManager
-              deletado. */}
-          <button onClick={() => navigate("/dashboard")} style={s.backBtn} className="tm-tap">
-            <LuArrowLeft size={15} />
-            Voltar ao Painel
+      <AdminNavMenu />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between", marginBottom: 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <button onClick={() => navigate("/dashboard")} style={{ alignSelf: "flex-start", background: "none", border: "none", color: theme.textMuted, fontSize: 13, cursor: "pointer", padding: "4px 0", display: "flex", alignItems: "center", gap: 4 }}>
+            <LuArrowLeft size={14} /> Torneios
+          </button>
+          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: -0.4 }}>{tournament?.name || "Torneio"}</h1>
+          {tournament && (
+            <span style={{ fontSize: 13, color: theme.textMuted }}>
+              {new Date(tournament.start_date).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })}
+              {" · "}{isTeeTime ? "Tee time" : "Shotgun"}{" · "}{isDoubles ? "Duplas" : "Individual"}
+              {tournament.status === "concluido" ? " · Concluído" : ""}
+            </span>
+          )}
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button onClick={() => navigate(`/leaderboard/${id}`)} style={{ height: 40, padding: "0 16px", borderRadius: 10, border: `1px solid ${theme.border}`, backgroundColor: "transparent", color: theme.textMain, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+            Classificação ao vivo
+          </button>
+          <button onClick={() => navigate("/admin/ajustar-scores")} style={{ height: 40, padding: "0 16px", borderRadius: 10, border: `1px solid ${theme.border}`, backgroundColor: "transparent", color: theme.textMain, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+            Ajustar tacadas
           </button>
         </div>
       </div>
 
+      <div role="tablist" aria-label="Seções do torneio" style={{ display: "flex", gap: 4, borderBottom: `1px solid ${theme.border}`, marginBottom: 20, overflowX: "auto" }}>
+        {[
+          { id: "inscricoes", label: "Inscrições", badge: counts.PENDING },
+          { id: "grupos", label: "Grupos e saídas", badge: 0 },
+        ].map((sx) => {
+          const sel = secao === sx.id;
+          return (
+            <button
+              key={sx.id}
+              role="tab"
+              aria-selected={sel}
+              onClick={() => setSecao(sx.id)}
+              style={{ height: 46, padding: "0 16px", border: "none", background: "transparent", fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, marginBottom: -1, whiteSpace: "nowrap", color: sel ? "#f8fafc" : theme.textMuted, fontWeight: sel ? 600 : 500, borderBottom: `2px solid ${sel ? theme.accent : "transparent"}` }}
+            >
+              {sx.label}
+              {sx.badge > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", backgroundColor: "#fbbf24", borderRadius: 999, padding: "1px 7px" }}>{sx.badge}</span>}
+            </button>
+          );
+        })}
+      </div>
+
       {/* ═══ SEÇÃO 1 · INSCRITOS ═══════════════════════════════════════════ */}
+      {secao === "inscricoes" && (
       <div style={s.section}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: theme.space[2] }}>
           <h3 style={s.sectionTitle}>
@@ -973,7 +1011,10 @@ function TournamentManager() {
         )}
       </div>
 
+)}
+
       {/* ═══ SEÇÃO 2 · GRUPOS ══════════════════════════════════════════════ */}
+      {secao === "grupos" && (
       <div style={s.section}>
         <div style={{ marginBottom: theme.space[4] }}>
           <h3 style={s.sectionTitle}>
@@ -1255,6 +1296,7 @@ function TournamentManager() {
           })
         )}
       </div>
+      )}
 
       <style>{`
         .tm-tap {

@@ -219,3 +219,23 @@ describe("parceiro confirma ou recusa", () => {
     expect(holeId(IDS.courseA, 1)).toBeGreaterThan(0); // fixture de buracos intacta
   });
 });
+
+describe("painel do admin mostra as pendências", () => {
+  test("conta alertas de treino e inscrições pendentes só do próprio clube", async () => {
+    await resetDb();
+    await makeClubAPlayer(P30, "Jogador Trinta");
+    const g = await createGroup("finalizado", IDS.playerA);
+    await db.query(
+      "INSERT INTO training_participants (group_id, user_id, confirmation_status, responded_at) VALUES (?, ?, 'recusado', NOW())",
+      [g, P30],
+    );
+    await db.query("INSERT INTO inscriptions (tournament_id, user_id, status) VALUES (?, ?, 'PENDING')", [IDS.tournamentA, P30]);
+
+    const a = await api(HOSTS.clubA, IDS.adminA).get("/api/admin/dashboard");
+    expect(a.status).toBe(200);
+    expect(a.body.pendencias).toEqual({ inscricoes_pendentes: 1, treino_alertas: 1 });
+
+    const b = await api(HOSTS.clubB, IDS.adminB).get("/api/admin/dashboard");
+    expect(b.body.pendencias).toEqual({ inscricoes_pendentes: 0, treino_alertas: 0 });
+  });
+});
