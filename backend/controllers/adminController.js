@@ -232,7 +232,11 @@ exports.listTrainingsByDate = async (req, res) => {
             JOIN training_groups tg2 ON tg2.id = ts.group_id
            WHERE tg2.club_id = ?
              AND DATE(tg2.created_at) = DATE(MIN(tg.created_at)))                               AS scores_recorded,
-         GROUP_CONCAT(DISTINCT c.name ORDER BY c.name SEPARATOR ' · ')                          AS courses
+         GROUP_CONCAT(DISTINCT c.name ORDER BY c.name SEPARATOR ' · ')                          AS courses,
+         COUNT(DISTINCT CASE WHEN tp.confirmation_status = 'pendente'
+                             THEN CONCAT(tp.group_id, '-', tp.user_id) END)                     AS pending_count,
+         COUNT(DISTINCT CASE WHEN tp.confirmation_status = 'recusado'
+                             THEN CONCAT(tp.group_id, '-', tp.user_id) END)                     AS refused_count
        FROM training_groups tg
        LEFT JOIN training_participants tp ON tp.group_id = tg.id
        LEFT JOIN courses c ON c.id = tg.course_id
@@ -255,6 +259,10 @@ exports.listTrainingsByDate = async (req, res) => {
         cancelado:  Number(r.status_cancelado || 0),
       },
       courses: r.courses || "",
+      confirmations: {
+        pendentes: Number(r.pending_count || 0),
+        recusados: Number(r.refused_count || 0),
+      },
     })));
   } catch (error) {
     console.error("Erro ao listar treinos por data:", error);
@@ -641,6 +649,82 @@ exports.getOnboardingChecklist = async (req, res) => {
     });
   } catch (error) {
     console.error("Erro ao gerar checklist de onboarding:", error);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Treino com confirmação — visão do admin (Onda 3, 2026-11-24)
+// Alertas = (a) jogador disse "não joguei" e o admin ainda não olhou;
+//           (b) prazo de 48h venceu sem resposta e o admin ainda não decidiu.
+// ─────────────────────────────────────────────────────────────────────────────
+const { CONFIRM_HOURS } = require("./TrainingController");
+
+// GET /api/admin/trainings/confirmations
+exports.getTrainingConfirmations = async (req, res) => {
+  try {
+    const cid = req.club?.id;
+    if (!cid) return res.status(400).json({ error: "Clube não identificado." });
+
+    const [rows] = await db.execute(
+      `SELECT tp.group_id, tp.user_id, u.name AS user_name,
+              tp.confirmation_status, tp.responded_at,
+              tg.group_name, tg.created_at, tg.access_code,
+              TIMESTAMPADD(HOUR, ${CONFIRM_HOURS}, tg.created_at) AS deadline,
+              adder.name AS added_by_name,
+              (SELECT COALESCE(SUM(ts.strokes), 0) FROM training_scores ts
+                WHERE ts.group_id = tp.group_id AND ts.user_id = tp.user_id) AS total_strokes,
+              CASE WHEN tp.confirmation_status = 'recusado' THEN 'recusou' ELSE 'prazo_vencido' END AS motivo
+         FROM training_participants tp
+         JOIN training_groups tg ON tg.id = tp.group_id
+         JOIN users u ON u.id = tp.user_id
+         LEFT JOIN users adder ON adder.id = tp.added_by
+        WHERE tg.club_id = ?
+          AND tg.status = 'finalizado'
+          AND tp.admin_resolved_at IS NULL
+          AND (
+                (tp.confirmation_status = 'recusado' AND tp.responded_at IS NOT NULL)
+             OR (tp.confirmation_status = 'pendente'
+                 AND NOW() > TIMESTAMPADD(HOUR, ${CONFIRM_HOURS}, tg.created_at))
+          )
+        ORDER BY tg.created_at DESC
+        LIMIT 200`,
+      [cid],
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error("[getTrainingConfirmations] ERRO:", error.message);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+// POST /api/admin/trainings/confirmations/resolve { group_id, user_id, action: 'validar' | 'remover' }
+//   validar → conta como confirmado (ranking oficial, desempenho, histórico)
+//   remover → fica recusado (fora de tudo)
+exports.resolveTrainingConfirmation = async (req, res) => {
+  try {
+    const cid = req.club?.id;
+    const group_id = Number(req.body.group_id);
+    const user_id = Number(req.body.user_id);
+    const action = req.body.action;
+    if (!cid || !group_id || !user_id || !["validar", "remover"].includes(action))
+      return res.status(400).json({ error: "Dados inválidos." });
+
+    const newStatus = action === "validar" ? "confirmado" : "recusado";
+    const [result] = await db.execute(
+      `UPDATE training_participants tp
+         JOIN training_groups tg ON tg.id = tp.group_id
+          SET tp.confirmation_status = ?, tp.admin_resolved_by = ?, tp.admin_resolved_at = NOW()
+        WHERE tp.group_id = ? AND tp.user_id = ? AND tg.club_id = ?
+          AND tp.confirmation_status IN ('pendente', 'recusado')`,
+      [newStatus, req.user.id, group_id, user_id, cid],
+    );
+    if (result.affectedRows === 0)
+      return res.status(404).json({ error: "Participação não encontrada ou já confirmada." });
+
+    res.json({ ok: true, confirmation_status: newStatus });
+  } catch (error) {
+    console.error("[resolveTrainingConfirmation] ERRO:", error.message);
     res.status(500).json({ error: "Erro interno no servidor." });
   }
 };

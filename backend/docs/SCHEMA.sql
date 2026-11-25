@@ -513,12 +513,22 @@ CREATE TABLE IF NOT EXISTS training_groups (
 
 -- ─── 16. training_participants ───────────────────────────────────────
 -- handicap DECIMAL(4,1) via migration 2026_07_18_training_handicap_decimal
+-- confirmação (2026_11_24_training_confirmation): marcador adiciona o
+-- parceiro como 'pendente'; o parceiro confirma/recusa em até 48h; vencido,
+-- o admin decide (admin_resolved_*). Só 'confirmado' conta no ranking oficial,
+-- desempenho e histórico. Default 'confirmado' preserva as linhas antigas.
 CREATE TABLE IF NOT EXISTS training_participants (
   group_id  INT NOT NULL,
   user_id   INT NOT NULL,
   handicap  DECIMAL(4,1) DEFAULT NULL,
   joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  confirmation_status ENUM('confirmado','pendente','recusado') NOT NULL DEFAULT 'confirmado',
+  added_by          INT DEFAULT NULL,
+  responded_at      TIMESTAMP NULL DEFAULT NULL,
+  admin_resolved_by INT DEFAULT NULL,
+  admin_resolved_at TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (group_id, user_id),
+  INDEX idx_tp_confirmation (confirmation_status),
   CONSTRAINT fk_tp_group FOREIGN KEY (group_id) REFERENCES training_groups(id) ON DELETE CASCADE,
   CONSTRAINT fk_tp_user  FOREIGN KEY (user_id)  REFERENCES users(id)           ON DELETE CASCADE
 );

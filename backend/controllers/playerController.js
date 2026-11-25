@@ -20,6 +20,7 @@ function buildRoundsQuery(period, userId, cid) {
     SELECT tg.id AS round_id, 'training' AS round_kind, tg.created_at AS played_at
       FROM training_groups tg
       JOIN training_participants tp ON tp.group_id = tg.id AND tp.user_id = ?
+                                    AND tp.confirmation_status = 'confirmado'
      WHERE tg.status = 'finalizado' AND tg.club_id = ?
     UNION ALL
     SELECT t.id AS round_id, 'tournament' AS round_kind, t.created_at AS played_at

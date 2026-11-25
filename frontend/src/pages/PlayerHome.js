@@ -11,7 +11,8 @@ import { ThemeContext } from "../App";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { mediaUrl } from "../services/media";
 import ProfileModal from "../components/ProfileModal";
-import { LuFlag, LuHash, LuPlay, LuChevronRight } from "react-icons/lu";
+import HoleGrid from "../components/HoleGrid";
+import { LuFlag, LuHash, LuPlay, LuChevronRight, LuClock, LuCircleCheck, LuCircleX } from "react-icons/lu";
 
 const TZ = "America/Sao_Paulo";
 const todayBRT = () => new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
@@ -49,6 +50,12 @@ function PlayerHome() {
   const [nextTournament, setNextTournament] = useState(null);
   const [perf, setPerf] = useState(null);
 
+  // Treino com confirmação (Onda 3): partidas em que alguém me adicionou e
+  // que esperam a minha resposta (48h). answered guarda o retorno na sessão.
+  const [pendings, setPendings] = useState([]);
+  const [gridOpen, setGridOpen] = useState(null);
+  const [answered, setAnswered] = useState({});
+
   // Limpa TODOS os vestígios da sessão de partida de torneio (activeGroup +
   // snapshots por groupId + rascunhos por tournamentId). Mesmo padrão do Scorecard.
   const clearMatchSession = useCallback((groupId, tournamentId) => {
@@ -73,6 +80,10 @@ function PlayerHome() {
     setUser(parsedUser);
 
     api.get("/users/me/profile").then((res) => setProfile(res.data)).catch(() => {});
+
+    api.get("/training/confirmations/pending")
+      .then((res) => setPendings(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
 
     // Treino do dia em andamento (aguardando ou ativo, só de hoje).
     api.get(`/training/current?user_id=${parsedUser.id}`)
@@ -198,6 +209,15 @@ function PlayerHome() {
     }
   };
 
+  const respond = async (groupId, decision) => {
+    try {
+      await api.post("/training/confirmations/respond", { group_id: groupId, decision });
+      setAnswered((a) => ({ ...a, [groupId]: decision }));
+    } catch (e) {
+      alert(e.response?.data?.message || "Não foi possível responder agora.");
+    }
+  };
+
   const handleDismissSession = () => {
     if (!activeSession) return;
     if (!window.confirm("Sair desta partida? A pontuação já salva no servidor não será perdida, mas o app não vai mais oferecer retomar.")) return;
@@ -272,6 +292,65 @@ function PlayerHome() {
             )}
           </button>
         </header>
+
+        {/* Confirmar partidas em que fui adicionado */}
+        {pendings.map((pd) => {
+          const resp = answered[pd.group_id];
+          if (resp) {
+            const ok = resp === "confirmar";
+            return (
+              <section key={pd.group_id} aria-live="polite" style={{ ...card, borderColor: ok ? theme.accent : "#475569", padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
+                {ok ? <LuCircleCheck size={24} color={theme.accent} aria-hidden /> : <LuCircleX size={24} color="#cbd5e1" aria-hidden />}
+                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span style={{ fontSize: 15, fontWeight: 600 }}>{ok ? "Partida confirmada" : "Você saiu desta partida"}</span>
+                  <span style={{ fontSize: 13, color: theme.textMuted }}>
+                    {ok ? `${pd.total_strokes} tacadas já contam no ranking e no seu desempenho.` : "O clube foi avisado. Nada conta no seu histórico."}
+                  </span>
+                </span>
+              </section>
+            );
+          }
+          const diff = Number(pd.score_to_par);
+          const prazo = new Date(pd.deadline).toLocaleString("pt-BR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ }).replace(/\./g, "");
+          return (
+            <section key={pd.group_id} aria-label="Confirme sua partida" style={{ ...card, borderColor: "#fbbf24", padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, color: "#fbbf24", textTransform: "uppercase", letterSpacing: 0.6 }}>
+                <LuClock size={16} aria-hidden /> Confirme sua partida
+              </span>
+              <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.4 }}>
+                {pd.added_by_name || "Um parceiro"} registrou um treino do dia com você
+              </span>
+              <span style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: theme.textMuted }}>
+                <span>{new Date(pd.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: TZ })}{pd.course_name ? ` · ${pd.course_name}` : ""} · {pd.holes_played} buracos</span>
+                {pd.partners?.length > 0 && <span>Grupo: {pd.partners.join(", ")}</span>}
+              </span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", backgroundColor: theme.bg, borderRadius: 12, padding: "12px 14px" }}>
+                <span style={{ fontSize: 13, color: "#cbd5e1" }}>Seu resultado</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 22, fontWeight: 800 }}>{pd.total_strokes}</span>
+                  <span style={{ fontSize: 13, fontWeight: 800, padding: "4px 8px", borderRadius: 6, ...(diff < 0 ? { background: "rgba(74,222,128,0.15)", color: "#4ade80" } : diff > 0 ? { background: "rgba(239,68,68,0.15)", color: "#ef4444" } : { background: "rgba(148,163,184,0.10)", color: "#cbd5e1" }) }}>
+                    {diff === 0 ? "E" : diff > 0 ? `+${diff}` : diff}
+                  </span>
+                </span>
+              </div>
+              <button
+                onClick={() => setGridOpen(gridOpen === pd.group_id ? null : pd.group_id)}
+                aria-expanded={gridOpen === pd.group_id}
+                style={{ ...linkBtn, alignSelf: "center", minHeight: 40 }}
+              >
+                {gridOpen === pd.group_id ? "Esconder buraco a buraco" : "Ver buraco a buraco"}
+              </button>
+              {gridOpen === pd.group_id && <HoleGrid holes={pd.holes} />}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 10 }}>
+                <button onClick={() => respond(pd.group_id, "recusar")} style={{ ...secondaryBtn, height: 52 }}>Não joguei</button>
+                <button onClick={() => respond(pd.group_id, "confirmar")} style={{ ...primaryBtn, height: 52 }}>Confirmar</button>
+              </div>
+              <span style={{ fontSize: 12, color: theme.textMuted, textAlign: "center" }}>
+                Responda até {prazo}. Tacada errada? Confirme e peça o ajuste ao clube.
+              </span>
+            </section>
+          );
+        })}
 
         {/* Partida em andamento */}
         {andamento && (

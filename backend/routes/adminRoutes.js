@@ -23,6 +23,9 @@ router.get("/trainings", requireAdmin, adminController.listTrainings);
 // Item 1+2 (2026-08-28 tarde): tela AdminTrainings dedicada agrupa por DIA.
 // Endpoint agregado — 1 linha por DATE(created_at) com contagens/status.
 router.get("/trainings/by-date", requireAdmin, adminController.listTrainingsByDate);
+// Treino com confirmação (Onda 3): alertas (recusou / prazo vencido) e decisão do admin.
+router.get("/trainings/confirmations", requireAdmin, adminController.getTrainingConfirmations);
+router.post("/trainings/confirmations/resolve", requireAdmin, adminController.resolveTrainingConfirmation);
 
 // Item 2c (Task #7): Excel com todos os treinos daquele dia (1 sheet, jogadores
 // x buracos, agrupados por training_group).

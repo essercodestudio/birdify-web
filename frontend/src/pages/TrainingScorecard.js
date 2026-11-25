@@ -10,6 +10,7 @@ import { LuArrowLeft, LuTrophy, LuCopy, LuTrash2, LuLogOut, LuCircleCheck, LuChe
 import HolePhotoBadge from '../components/HolePhotoBadge';
 import HoleDistanceBadge from '../components/HoleDistanceBadge';
 import TeeSuggestionChip from '../components/TeeSuggestionChip';
+import AddPartners from '../components/AddPartners';
 
 const getScoreColor = (strokes, par, cardLight, gold, danger) => {
   const s = Number(strokes), p = Number(par) || 4;
@@ -336,6 +337,7 @@ function TrainingScorecard() {
     socket.on('connect',                onConnect);
     socket.on('training:score_saved',   onScoreSaved);
     socket.on('training:player_joined', onPlayerJoined);
+    socket.on('training:player_left',   onPlayerJoined);
     socket.on('training:started',       onStarted);
     socket.on('training:finished',      onFinished);
     socket.on('training:cancelled',     onCancelled);
@@ -345,6 +347,7 @@ function TrainingScorecard() {
       socket.off('connect',                onConnect);
       socket.off('training:score_saved',   onScoreSaved);
       socket.off('training:player_joined', onPlayerJoined);
+      socket.off('training:player_left',   onPlayerJoined);
       socket.off('training:started',       onStarted);
       socket.off('training:finished',      onFinished);
       socket.off('training:cancelled',     onCancelled);
@@ -672,82 +675,115 @@ function TrainingScorecard() {
   // ══════════════════════════════════════════════════
   if (groupStatus === 'aguardando') {
     return (
-      <div style={{ backgroundColor: theme.bg, minHeight: '100vh', padding: '20px' }}>
-        <div style={{ maxWidth: '420px', margin: '0 auto' }}>
+      <div style={{ backgroundColor: theme.bg, minHeight: '100vh', color: theme.textMain }}>
+        <div style={{ maxWidth: '480px', margin: '0 auto', padding: '20px 16px 32px', display: 'flex', flexDirection: 'column', gap: '18px', boxSizing: 'border-box' }}>
 
-          <div style={{ marginBottom: '16px' }}>
-            <button style={st.btnBack} onClick={() => navigate('/daily-training')}><LuArrowLeft size={15} /> VOLTAR</button>
-          </div>
+          <header style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button
+              onClick={() => navigate('/daily-training')}
+              aria-label="Voltar"
+              style={{ width: 44, height: 44, borderRadius: 22, border: 'none', backgroundColor: theme.card, color: theme.textMain, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+            >
+              <LuArrowLeft size={20} />
+            </button>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }}>
+              <span style={{ fontSize: 18, fontWeight: 700 }}>Treino do dia</span>
+              <span style={{ fontSize: 12, color: theme.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{group.group_name || 'Treino'}</span>
+            </span>
+          </header>
 
-          <div style={{ backgroundColor: theme.card, borderRadius: '20px', padding: '28px 24px', border: `1px solid ${theme.cardLight}`, boxShadow: '0 20px 50px rgba(0,0,0,0.5)', textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '2px', marginBottom: '4px' }}>SALA DE ESPERA</div>
-            <h2 style={{ color: '#fff', margin: '0 0 24px', fontSize: '20px' }}>{group.group_name || 'Treino'}</h2>
-
-            {isCreator && (
-              <div style={{ backgroundColor: theme.bg, borderRadius: '12px', padding: '20px 16px', marginBottom: '20px', border: `1px solid ${accent}55` }}>
-                <div style={{ fontSize: '11px', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '10px' }}>
-                  Compartilhe com os atletas
-                </div>
-                <div style={{ fontSize: '42px', fontWeight: '900', color: theme.gold, letterSpacing: '12px', marginBottom: '14px' }}>
-                  {group.access_code}
-                </div>
-                <button
-                  onClick={() => navigator.clipboard?.writeText(group.access_code).catch(() => {})}
-                  style={{ backgroundColor: 'transparent', border: `1px solid ${theme.gold}`, color: theme.gold, padding: '8px 20px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px' }}
-                >
-                  <LuCopy size={13} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-                  COPIAR CÓDIGO
-                </button>
-              </div>
-            )}
-
-            <div style={{ textAlign: 'left', marginBottom: '24px' }}>
-              <div style={{ fontSize: '11px', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '10px' }}>
-                Atletas na sala ({players.length}/4)
-              </div>
-              {players.map(p => (
-                <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', backgroundColor: theme.bg, borderRadius: '8px', marginBottom: '6px' }}>
-                  <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: accent, flexShrink: 0 }} />
-                  <span style={{ fontSize: '15px', fontWeight: '600', color: theme.textMain }}>{p.name}</span>
-                  {p.id === group.creator_id && (
-                    <span style={{ fontSize: '10px', color: theme.gold, marginLeft: 'auto', fontWeight: 'bold' }}>CRIADOR</span>
-                  )}
-                </div>
-              ))}
-              {players.length === 0 && (
-                <div style={{ color: theme.textMuted, fontSize: '13px', padding: '10px', textAlign: 'center' }}>Aguardando atletas...</div>
-              )}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '12px' }}>
-                <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: accent, animation: 'pulse 1.5s infinite' }} />
-                <span style={{ fontSize: '11px', color: theme.textMuted }}>Atualizando em tempo real...</span>
-              </div>
+          {/* Quem está jogando */}
+          <section aria-label="Quem está jogando" style={{ display: 'flex', flexDirection: 'column', gap: '8px', textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Quem está jogando</h2>
+              <span style={{ fontSize: 12, color: theme.textMuted }}>{players.length} de 4</span>
             </div>
+            <div style={{ backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden' }}>
+              {players.map((p, i) => {
+                const pendente = p.confirmation_status === 'pendente';
+                return (
+                  <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 14px', minHeight: 60, boxSizing: 'border-box', borderTop: i ? `1px solid ${theme.cardLight}` : 'none' }}>
+                    <span style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.id === group.creator_id ? accent : theme.cardLight, color: p.id === group.creator_id ? '#052e16' : theme.textMain, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
+                      {(p.name || '').split(' ').filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('')}
+                    </span>
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
+                      <span style={{ fontSize: 15, fontWeight: 600 }}>{p.name}</span>
+                      <span style={{ fontSize: 12, color: pendente ? theme.gold : theme.textMuted }}>
+                        {p.id === group.creator_id ? 'Marcador' : pendente ? 'Confirma depois no app' : 'Entrou pelo código'}
+                      </span>
+                    </span>
+                    {pendente && (
+                      <button
+                        onClick={async () => {
+                          try {
+                            await api.post('/training/remove-player', { group_id: Number(groupId), user_id: p.id });
+                            fetchDataRef.current?.();
+                          } catch (e) {
+                            alert(e.response?.data?.message || 'Não foi possível remover.');
+                          }
+                        }}
+                        aria-label={`Remover ${p.name}`}
+                        style={{ height: 36, padding: '0 10px', borderRadius: 8, border: `1px solid ${theme.cardLight}`, backgroundColor: 'transparent', color: theme.textMuted, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Remover
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
-            {isCreator ? (
-              <button
-                onClick={openHandicapModal}
-                style={{ width: '100%', padding: '18px', backgroundColor: accent, color: '#000', fontSize: '18px', fontWeight: '800', border: 'none', borderRadius: '8px', cursor: 'pointer', marginBottom: '12px' }}
-              >
-                INICIAR TREINO
-              </button>
-            ) : (
-              <div style={{ padding: '14px', backgroundColor: theme.cardLight, borderRadius: '10px', fontSize: '14px', color: theme.textMuted, marginBottom: '12px' }}>
-                Aguardando o criador iniciar o treino...
-              </div>
-            )}
+          {/* Adicionar parceiros pelo nome (entram pendentes) */}
+          <AddPartners
+            groupId={groupId}
+            players={players}
+            onChange={() => fetchDataRef.current?.()}
+            theme={{ ...theme, border: theme.cardLight }}
+          />
 
-            {isCreator ? (
-              <button onClick={handleCancel} style={{ width: '100%', padding: '12px', backgroundColor: 'transparent', color: theme.danger, border: `1px solid ${theme.danger}55`, borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px' }}>
-                <LuTrash2 size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-                Cancelar Treino
-              </button>
-            ) : (
-              <button onClick={handleLeave} style={{ width: '100%', padding: '12px', backgroundColor: 'transparent', color: theme.textMuted, border: `1px solid ${theme.cardLight}`, borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px' }}>
-                <LuLogOut size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-                Sair do Grupo
-              </button>
-            )}
-          </div>
+          {/* Código / QR pra quem quiser entrar agora pelo próprio celular */}
+          <section aria-label="Entrar pelo código" style={{ backgroundColor: theme.card, borderRadius: 16, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '14px', textAlign: 'left' }}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1 }}>
+              <span style={{ fontSize: 13, color: theme.textMuted }}>Quem estiver com o celular entra pelo código</span>
+              <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: 4, color: theme.textMain }}>{group.access_code}</span>
+            </span>
+            <button
+              onClick={() => navigator.clipboard?.writeText(group.access_code).catch(() => {})}
+              style={{ height: 40, padding: '0 14px', borderRadius: 10, border: `1px solid ${theme.cardLight}`, backgroundColor: 'transparent', color: theme.textMain, cursor: 'pointer', fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <LuCopy size={14} aria-hidden /> Copiar
+            </button>
+          </section>
+
+          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: theme.textMuted, textAlign: 'left' }}>
+            O marcador anota as tacadas de todos. Quem foi adicionado confirma a partida depois, no próprio app, em até 48h. Só entra no ranking oficial quem confirmar.
+          </p>
+
+          {isCreator ? (
+            <button
+              onClick={openHandicapModal}
+              style={{ width: '100%', height: 56, backgroundColor: accent, color: '#052e16', fontSize: 16, fontWeight: 700, border: 'none', borderRadius: 14, cursor: 'pointer' }}
+            >
+              Começar partida · {players.length} {players.length === 1 ? 'jogador' : 'jogadores'}
+            </button>
+          ) : (
+            <div style={{ padding: '14px', backgroundColor: theme.card, borderRadius: 12, fontSize: 14, color: theme.textMuted }}>
+              Aguardando o marcador começar a partida.
+            </div>
+          )}
+
+          {isCreator ? (
+            <button onClick={handleCancel} style={{ width: '100%', height: 44, backgroundColor: 'transparent', color: '#f87171', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>
+              <LuTrash2 size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+              Cancelar treino
+            </button>
+          ) : (
+            <button onClick={handleLeave} style={{ width: '100%', height: 44, backgroundColor: 'transparent', color: theme.textMuted, border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>
+              <LuLogOut size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+              Sair do grupo
+            </button>
+          )}
         </div>
 
         {/* Modal: handicaps antes de iniciar (criador) */}
@@ -899,6 +935,29 @@ function TrainingScorecard() {
               </div>
             );
           })}
+
+          {/* Treino com confirmação (Onda 3): quem foi adicionado precisa confirmar no app */}
+          {players.some(p => p.confirmation_status === 'pendente') && (() => {
+            const pendentes = players.filter(p => p.confirmation_status === 'pendente');
+            const link = `${window.location.origin}/`;
+            const msg = `Confirma nossa partida de hoje no Birdify? Abra o app e toque em Confirmar: ${link}`;
+            return (
+              <section aria-label="Aguardando confirmação" style={{ backgroundColor: theme.card, border: `1px solid ${theme.gold}`, borderRadius: '16px', padding: '16px', margin: '8px 0 16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <span style={{ fontSize: '15px', fontWeight: 600, color: theme.textMain }}>Aguardando confirmação</span>
+                <span style={{ fontSize: '13px', color: theme.textMuted, lineHeight: 1.5 }}>
+                  {pendentes.map(p => p.name).join(', ')} {pendentes.length === 1 ? 'vai' : 'vão'} ver o aviso ao abrir o app e tem 48h para confirmar. Até lá, aparecem no ranking ao vivo com a etiqueta "aguardando".
+                </span>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(msg)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ height: '48px', borderRadius: '12px', border: '1px solid #475569', color: theme.textMain, textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600 }}
+                >
+                  Mandar link no WhatsApp do grupo
+                </a>
+              </section>
+            );
+          })()}
 
           <button
             onClick={() => navigate('/training-leaderboard', { state: { groupId } })}

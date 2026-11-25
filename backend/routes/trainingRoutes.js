@@ -33,4 +33,12 @@ router.get('/ranking/daily',  ctrl.getDailyRanking);
 router.get('/scorecard/:groupId/:userId', requireAuth, ctrl.getTrainingScorecard);
 router.get('/history/:userId', requireAuth, ctrl.getPlayerHistory);
 
+// Treino com confirmação (Onda 3, 2026-11-24): o marcador adiciona parceiros
+// (entram 'pendente') e cada um confirma/recusa no próprio app em até 48h.
+router.get('/players/search',           blockAdmin, ctrl.searchPlayers);
+router.post('/add-player',              blockAdmin, ctrl.addPlayer);
+router.post('/remove-player',           blockAdmin, ctrl.removePlayer);
+router.get('/confirmations/pending',    blockAdmin, ctrl.getMyPendingConfirmations);
+router.post('/confirmations/respond',   blockAdmin, ctrl.respondConfirmation);
+
 module.exports = router;

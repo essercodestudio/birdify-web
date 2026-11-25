@@ -9,7 +9,7 @@ import { downloadFile } from "../services/download";
 import { getUser } from "../services/authStorage";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import AdminNavMenu from "../components/AdminNavMenu";
-import { LuFlag, LuCalendarDays, LuUsers, LuMapPin, LuPencilLine, LuTrophy, LuFileSpreadsheet } from "react-icons/lu";
+import { LuFlag, LuCalendarDays, LuUsers, LuMapPin, LuPencilLine, LuTrophy, LuFileSpreadsheet, LuTriangleAlert } from "react-icons/lu";
 
 // Formata "YYYY-MM-DD" → "DD/MM/YYYY" (fonte do backend ja normalizada BRT
 // via DATE_FORMAT no MySQL).
@@ -31,6 +31,8 @@ export default function AdminTrainings() {
 
   const [days, setDays] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Treino com confirmação (Onda 3): "não joguei" e prazo de 48h vencido.
+  const [alertas, setAlertas] = useState([]);
 
   useEffect(() => {
     const u = getUser();
@@ -41,8 +43,12 @@ export default function AdminTrainings() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get("/admin/trainings/by-date");
+      const [res, conf] = await Promise.all([
+        api.get("/admin/trainings/by-date"),
+        api.get("/admin/trainings/confirmations").catch(() => ({ data: [] })),
+      ]);
       setDays(res.data || []);
+      setAlertas(Array.isArray(conf.data) ? conf.data : []);
     } catch (e) {
       console.error("Erro ao buscar treinos por data:", e);
       setDays([]);
@@ -52,6 +58,15 @@ export default function AdminTrainings() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const resolver = async (a, action) => {
+    try {
+      await api.post("/admin/trainings/confirmations/resolve", { group_id: a.group_id, user_id: a.user_id, action });
+      setAlertas((list) => list.filter((x) => !(x.group_id === a.group_id && x.user_id === a.user_id)));
+    } catch (e) {
+      alert(e.response?.data?.error || "Não foi possível salvar a decisão.");
+    }
+  };
 
   const handleExport = async (date) => {
     try {
@@ -132,6 +147,44 @@ export default function AdminTrainings() {
           </p>
         </div>
 
+        {alertas.length > 0 && (
+          <section aria-label="Precisa da sua atenção" style={{ backgroundColor: theme.card, border: "1px solid #fbbf24", borderRadius: 14, padding: 18, marginBottom: 20, display: "flex", flexDirection: "column", gap: 4 }}>
+            <h2 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 600, color: theme.textMain, display: "flex", alignItems: "center", gap: 8 }}>
+              <LuTriangleAlert size={18} color="#fbbf24" aria-hidden /> Precisa da sua atenção
+            </h2>
+            {alertas.map((a, i) => {
+              const recusou = a.motivo === "recusou";
+              const quando = new Date(a.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+              return (
+                <div key={`${a.group_id}-${a.user_id}`} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "12px 0", borderTop: i ? `1px solid ${theme.border}` : "none" }}>
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, flex: "1 1 320px", minWidth: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: theme.textMain }}>
+                      {recusou ? `${a.user_name} disse que não jogou` : `${a.user_name} não confirmou em 48h`}
+                    </span>
+                    <span style={{ fontSize: 12, color: theme.textMuted }}>
+                      Treino de {quando} · código {a.access_code} · registrado por {a.added_by_name || "outro jogador"} · {a.total_strokes} tacadas
+                    </span>
+                  </span>
+                  <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button
+                      onClick={() => resolver(a, recusou ? "validar" : "remover")}
+                      style={{ height: 36, padding: "0 12px", borderRadius: 8, border: "1px solid #475569", backgroundColor: "transparent", color: theme.textMain, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+                    >
+                      {recusou ? "Manter na partida" : "Descartar"}
+                    </button>
+                    <button
+                      onClick={() => resolver(a, recusou ? "remover" : "validar")}
+                      style={{ height: 36, padding: "0 14px", borderRadius: 8, border: "none", backgroundColor: theme.accent, color: theme.accentContrast, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                    >
+                      {recusou ? "Remover jogador" : "Validar partida"}
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
         {loading && (
           <p style={{ textAlign: "center", color: theme.textMuted, padding: 24 }}>
             Carregando treinos...
@@ -186,6 +239,16 @@ export default function AdminTrainings() {
                   {day.status.aguardando > 0 && (
                     <span style={styles.statusChip("rgba(234,179,8,0.15)", theme.gold)}>
                       {day.status.aguardando} aguardando
+                    </span>
+                  )}
+                  {day.confirmations?.pendentes > 0 && (
+                    <span style={styles.statusChip("rgba(251,191,36,0.15)", "#fbbf24")}>
+                      {day.confirmations.pendentes} aguardando confirmação
+                    </span>
+                  )}
+                  {day.confirmations?.recusados > 0 && (
+                    <span style={styles.statusChip("rgba(248,113,113,0.15)", "#f87171")}>
+                      {day.confirmations.recusados} disse(ram) que não jogou
                     </span>
                   )}
                   {day.status.cancelado > 0 && (

@@ -22,6 +22,7 @@ async function userAlreadyInGroup(userId, cid) {
      FROM training_groups tg
      JOIN training_participants tp ON tp.group_id = tg.id
      WHERE tp.user_id = ? AND tg.club_id = ?
+       AND tp.confirmation_status <> 'recusado'
        AND DATE(tg.created_at) = CURDATE()
        AND tg.status IN ('aguardando', 'ativo')`,
     [userId, cid],
@@ -106,12 +107,22 @@ exports.joinTable = async (req, res) => {
       [group.id, user_id],
     );
 
+    if (existing.length > 0 && existing[0].confirmation_status !== "confirmado") {
+      // Foi adicionado pelo marcador (ou tinha recusado) e agora entrou pelo
+      // código por conta própria: isso já é a confirmação.
+      await db.execute(
+        `UPDATE training_participants SET confirmation_status = 'confirmado', responded_at = NOW()
+          WHERE group_id = ? AND user_id = ?`,
+        [group.id, user_id],
+      );
+    }
+
     if (existing.length === 0) {
       if (await userAlreadyInGroup(user_id, cid))
         return res.status(409).json({ message: "Você já está em um treino em andamento." });
 
       const [[{ cnt }]] = await db.execute(
-        "SELECT COUNT(*) AS cnt FROM training_participants WHERE group_id = ?",
+        "SELECT COUNT(*) AS cnt FROM training_participants WHERE group_id = ? AND confirmation_status <> 'recusado'",
         [group.id],
       );
       if (cnt >= 4)
@@ -225,10 +236,11 @@ exports.getTableDetails = async (req, res) => {
       return res.status(404).json({ message: "Mesa não encontrada." });
 
     const [participants] = await db.execute(
-      `SELECT u.id, u.name, u.gender, COALESCE(tp.handicap, 0) AS handicap
+      `SELECT u.id, u.name, u.gender, COALESCE(tp.handicap, 0) AS handicap,
+              tp.confirmation_status, tp.added_by
        FROM training_participants tp
        JOIN users u ON tp.user_id = u.id
-       WHERE tp.group_id = ?
+       WHERE tp.group_id = ? AND tp.confirmation_status <> 'recusado'
        ORDER BY tp.joined_at ASC`,
       [groupId],
     );
@@ -256,7 +268,7 @@ exports.saveScore = async (req, res) => {
 
     // Garante que quem chama é participante do grupo (impede salvar scores em grupos alheios)
     const [[{ cnt }]] = await db.execute(
-      "SELECT COUNT(*) AS cnt FROM training_participants WHERE group_id = ? AND user_id = ?",
+      "SELECT COUNT(*) AS cnt FROM training_participants WHERE group_id = ? AND user_id = ? AND confirmation_status <> 'recusado'",
       [group_id, caller_id],
     );
     if (cnt === 0) return res.status(403).json({ error: "Acesso negado." });
@@ -321,7 +333,7 @@ exports.saveHandicaps = async (req, res) => {
 
     // Só participante do grupo pode salvar (mesma regra do saveScore)
     const [[{ cnt }]] = await db.execute(
-      "SELECT COUNT(*) AS cnt FROM training_participants WHERE group_id = ? AND user_id = ?",
+      "SELECT COUNT(*) AS cnt FROM training_participants WHERE group_id = ? AND user_id = ? AND confirmation_status <> 'recusado'",
       [group_id, caller_id],
     );
     if (cnt === 0) return res.status(403).json({ error: "Acesso negado." });
@@ -402,7 +414,7 @@ exports.finishTraining = async (req, res) => {
                 ON ts.group_id  = tp.group_id
                AND ts.user_id   = tp.user_id
                AND ts.hole_number BETWEEN 1 AND ?
-        WHERE tp.group_id = ?
+        WHERE tp.group_id = ? AND tp.confirmation_status <> 'recusado'
         GROUP BY tp.user_id, u.name`,
       [expected, group_id],
     );
@@ -460,6 +472,7 @@ exports.getCurrentGroup = async (req, res) => {
        FROM training_groups tg
        JOIN training_participants tp ON tp.group_id = tg.id
        WHERE tp.user_id = ? AND tg.club_id = ?
+         AND tp.confirmation_status <> 'recusado'
          AND DATE(tg.created_at) = CURDATE()
          AND tg.status IN ('aguardando', 'ativo')
        ORDER BY tg.created_at DESC
@@ -529,6 +542,14 @@ exports.getOpenLobbies = async (req, res) => {
   }
 };
 
+// Filtro de confirmação do ranking do dia (fragmento fixo, nunca input do cliente):
+//   ao vivo  → todo mundo menos quem disse que não jogou;
+//   oficial  → só quem confirmou (?oficial=1).
+const rankingStatusFilter = (req) =>
+  req.query.oficial === "1"
+    ? "tp.confirmation_status = 'confirmado'"
+    : "tp.confirmation_status <> 'recusado'";
+
 // Versão pública do ranking do dia — mesma agregação, sem dados pessoais
 // sensíveis (gender/handicap). Alimenta a rota pública /treino/:groupId/ranking
 // que qualquer pessoa (mesmo sem login) pode abrir pra acompanhar.
@@ -545,6 +566,7 @@ exports.getDailyRankingPublic = async (req, res) => {
          tg.status                                                  AS group_status,
          u.id,
          u.name,
+         tp.confirmation_status,
          COALESCE(SUM(ts.strokes), 0)                               AS total_strokes,
          COUNT(DISTINCT ts.hole_number)                             AS holes_played,
          COALESCE(SUM(ts.strokes - COALESCE(h.par, ch.par, 4)), 0) AS score_to_par
@@ -558,9 +580,10 @@ exports.getDailyRankingPublic = async (req, res) => {
        LEFT JOIN course_holes ch
          ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
        WHERE tg.club_id = ?
+         AND ${rankingStatusFilter(req)}
          AND DATE(tg.created_at) = CURDATE()
          AND tg.status IN ('ativo', 'finalizado')
-       GROUP BY tg.id, tg.group_name, tg.course_id, tg.status, u.id, u.name
+       GROUP BY tg.id, tg.group_name, tg.course_id, tg.status, u.id, u.name, tp.confirmation_status
        ORDER BY holes_played DESC, score_to_par ASC, tg.id ASC`,
       [cid],
     );
@@ -570,11 +593,13 @@ exports.getDailyRankingPublic = async (req, res) => {
               COALESCE(h.par, ch.par, 4) AS hole_par
        FROM training_scores ts
        JOIN training_groups tg ON ts.group_id = tg.id
+       JOIN training_participants tp ON tp.group_id = ts.group_id AND tp.user_id = ts.user_id
        LEFT JOIN holes h
          ON h.course_id = tg.course_id AND h.hole_number = ts.hole_number
        LEFT JOIN course_holes ch
          ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
        WHERE tg.club_id = ?
+         AND ${rankingStatusFilter(req)}
          AND DATE(tg.created_at) = CURDATE()
          AND tg.status IN ('ativo', 'finalizado')`,
       [cid],
@@ -635,6 +660,7 @@ exports.getDailyRanking = async (req, res) => {
          u.name,
          u.gender,
          COALESCE(tp.handicap, 0)                                   AS handicap,
+         tp.confirmation_status,
          COALESCE(SUM(ts.strokes), 0)                               AS total_strokes,
          COUNT(DISTINCT ts.hole_number)                             AS holes_played,
          COALESCE(SUM(ts.strokes - COALESCE(h.par, ch.par, 4)), 0) AS score_to_par
@@ -648,9 +674,10 @@ exports.getDailyRanking = async (req, res) => {
        LEFT JOIN course_holes ch
          ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
        WHERE tg.club_id = ?
+         AND ${rankingStatusFilter(req)}
          AND DATE(tg.created_at) = CURDATE()
          AND tg.status IN ('ativo', 'finalizado')
-       GROUP BY tg.id, tg.group_name, tg.course_id, tg.status, u.id, u.name, u.gender, tp.handicap
+       GROUP BY tg.id, tg.group_name, tg.course_id, tg.status, u.id, u.name, u.gender, tp.handicap, tp.confirmation_status
        ORDER BY holes_played DESC, score_to_par ASC, tg.id ASC`,
       [cid],
     );
@@ -660,11 +687,13 @@ exports.getDailyRanking = async (req, res) => {
               COALESCE(h.par, ch.par, 4) AS hole_par
        FROM training_scores ts
        JOIN training_groups tg ON ts.group_id = tg.id
+       JOIN training_participants tp ON tp.group_id = ts.group_id AND tp.user_id = ts.user_id
        LEFT JOIN holes h
          ON h.course_id = tg.course_id AND h.hole_number = ts.hole_number
        LEFT JOIN course_holes ch
          ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
        WHERE tg.club_id = ?
+         AND ${rankingStatusFilter(req)}
          AND DATE(tg.created_at) = CURDATE()
          AND tg.status IN ('ativo', 'finalizado')`,
       [cid],
@@ -758,7 +787,7 @@ exports.getPlayerHistory = async (req, res) => {
            COUNT(DISTINCT ts.hole_number)                             AS holes_played,
            COALESCE(SUM(ts.strokes - COALESCE(h.par, ch.par, 4)), 0) AS score_to_par
          FROM training_groups tg
-         JOIN  training_participants tp ON tp.group_id = tg.id AND tp.user_id = ?
+         JOIN  training_participants tp ON tp.group_id = tg.id AND tp.user_id = ? AND tp.confirmation_status = 'confirmado'
          LEFT JOIN training_scores ts  ON ts.group_id = tg.id AND ts.user_id = ?
          LEFT JOIN holes h             ON h.course_id = tg.course_id AND h.hole_number = ts.hole_number
          LEFT JOIN course_holes ch     ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
@@ -778,7 +807,7 @@ exports.getPlayerHistory = async (req, res) => {
            COUNT(DISTINCT ts.hole_number)         AS holes_played,
            0                                      AS score_to_par
          FROM training_groups tg
-         JOIN  training_participants tp ON tp.group_id = tg.id AND tp.user_id = ?
+         JOIN  training_participants tp ON tp.group_id = tg.id AND tp.user_id = ? AND tp.confirmation_status = 'confirmado'
          LEFT JOIN training_scores ts  ON ts.group_id = tg.id AND ts.user_id = ?
          WHERE tg.club_id = ? AND tg.status = 'finalizado'
          GROUP BY tg.id, tg.group_name, tg.created_at
@@ -810,3 +839,272 @@ exports.getPlayerHistory = async (req, res) => {
     res.status(500).json({ error: "Erro interno no servidor." });
   }
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Treino com confirmação (modo A · Onda 3, 2026-11-24)
+// O marcador adiciona os parceiros pelo nome (entram 'pendente'); cada um
+// confirma ou recusa no próprio app em até CONFIRM_HOURS após a criação do
+// treino. Vencido o prazo, fica pendente até o admin decidir.
+// ─────────────────────────────────────────────────────────────────────────────
+const CONFIRM_HOURS = 48;
+const MAX_PLAYERS = 4;
+
+// "Jogador do clube" = já jogou treino ou se inscreveu em torneio deste clube.
+// users é global (sem club_id), então este é o recorte que evita expor ou
+// aceitar usuários de outros clubes.
+const CLUB_PLAYER_SQL = `(
+  EXISTS (SELECT 1 FROM training_participants tpx
+            JOIN training_groups tgx ON tgx.id = tpx.group_id
+           WHERE tpx.user_id = u.id AND tgx.club_id = ?)
+  OR EXISTS (SELECT 1 FROM inscriptions ix
+               JOIN tournaments tx ON tx.id = ix.tournament_id
+              WHERE ix.user_id = u.id AND tx.club_id = ?)
+)`;
+
+// GET /training/players/search?q=  — sem q: parceiros recentes do próprio jogador.
+exports.searchPlayers = async (req, res) => {
+  try {
+    const me = req.user.id;
+    const cid = clubId(req);
+    const q = String(req.query.q || "").trim().slice(0, 60);
+
+    if (q.length < 2) {
+      const [recent] = await db.execute(
+        `SELECT u.id, u.name, MAX(tg.created_at) AS last_played
+           FROM training_participants mine
+           JOIN training_groups tg ON tg.id = mine.group_id AND tg.club_id = ?
+           JOIN training_participants other
+             ON other.group_id = mine.group_id AND other.user_id <> mine.user_id
+            AND other.confirmation_status = 'confirmado'
+           JOIN users u ON u.id = other.user_id AND u.role = 'PLAYER'
+          WHERE mine.user_id = ?
+          GROUP BY u.id, u.name
+          ORDER BY last_played DESC
+          LIMIT 6`,
+        [cid, me],
+      );
+      return res.json({ players: recent.map(({ id, name }) => ({ id, name })), recent: true });
+    }
+
+    const [rows] = await db.execute(
+      `SELECT u.id, u.name
+         FROM users u
+        WHERE u.role = 'PLAYER' AND u.id <> ? AND u.name LIKE ?
+          AND ${CLUB_PLAYER_SQL}
+        ORDER BY u.name
+        LIMIT 10`,
+      [me, `%${q.replace(/[%_]/g, "")}%`, cid, cid],
+    );
+    res.json({ players: rows, recent: false });
+  } catch (error) {
+    console.error("[searchPlayers] ERRO:", error.message);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+// POST /training/add-player { group_id, user_id } — participante adiciona parceiro (pendente).
+exports.addPlayer = async (req, res) => {
+  try {
+    const caller = req.user.id;
+    const cid = clubId(req);
+    const group_id = Number(req.body.group_id);
+    const target = Number(req.body.user_id);
+    if (!group_id || !target) return res.status(400).json({ message: "Dados incompletos." });
+    if (target === caller) return res.status(400).json({ message: "Você já está no grupo." });
+
+    const [[group]] = await db.execute(
+      "SELECT id, status FROM training_groups WHERE id = ? AND club_id = ?",
+      [group_id, cid],
+    );
+    if (!group) return res.status(404).json({ message: "Treino não encontrado." });
+    if (group.status !== "aguardando")
+      return res.status(403).json({ message: "Só dá para adicionar jogadores antes de começar a partida." });
+
+    const [[callerRow]] = await db.execute(
+      `SELECT 1 AS ok FROM training_participants
+        WHERE group_id = ? AND user_id = ? AND confirmation_status <> 'recusado'`,
+      [group_id, caller],
+    );
+    if (!callerRow) return res.status(403).json({ message: "Acesso negado." });
+
+    const [[player]] = await db.execute(
+      `SELECT u.id, u.name FROM users u
+        WHERE u.id = ? AND u.role = 'PLAYER' AND ${CLUB_PLAYER_SQL}`,
+      [target, cid, cid],
+    );
+    if (!player) return res.status(404).json({ message: "Jogador não encontrado neste clube." });
+
+    const [[existing]] = await db.execute(
+      "SELECT confirmation_status FROM training_participants WHERE group_id = ? AND user_id = ?",
+      [group_id, target],
+    );
+    if (existing && existing.confirmation_status !== "recusado")
+      return res.status(409).json({ message: `${player.name} já está no grupo.` });
+
+    if (await userAlreadyInGroup(target, cid))
+      return res.status(409).json({ message: `${player.name} já está em outro treino hoje.` });
+
+    const [[{ cnt }]] = await db.execute(
+      "SELECT COUNT(*) AS cnt FROM training_participants WHERE group_id = ? AND confirmation_status <> 'recusado'",
+      [group_id],
+    );
+    if (cnt >= MAX_PLAYERS)
+      return res.status(400).json({ message: `Grupo completo. Máximo de ${MAX_PLAYERS} jogadores.` });
+
+    if (existing) {
+      await db.execute(
+        `UPDATE training_participants
+            SET confirmation_status = 'pendente', added_by = ?, responded_at = NULL,
+                admin_resolved_by = NULL, admin_resolved_at = NULL
+          WHERE group_id = ? AND user_id = ?`,
+        [caller, group_id, target],
+      );
+    } else {
+      await db.execute(
+        `INSERT INTO training_participants (group_id, user_id, confirmation_status, added_by)
+         VALUES (?, ?, 'pendente', ?)`,
+        [group_id, target, caller],
+      );
+    }
+
+    socketService.emitToRoom(`training:${group_id}`, "training:player_joined", {
+      group_id, user_id: target, user_name: player.name,
+    });
+    res.json({ ok: true, player: { id: player.id, name: player.name, confirmation_status: "pendente" } });
+  } catch (error) {
+    console.error("[addPlayer] ERRO:", error.message);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+// POST /training/remove-player { group_id, user_id } — tira um parceiro adicionado (antes de começar).
+exports.removePlayer = async (req, res) => {
+  try {
+    const caller = req.user.id;
+    const cid = clubId(req);
+    const group_id = Number(req.body.group_id);
+    const target = Number(req.body.user_id);
+
+    const [[group]] = await db.execute(
+      "SELECT status FROM training_groups WHERE id = ? AND club_id = ?",
+      [group_id, cid],
+    );
+    if (!group) return res.status(404).json({ message: "Treino não encontrado." });
+    if (group.status !== "aguardando")
+      return res.status(403).json({ message: "A partida já começou." });
+
+    const [[callerRow]] = await db.execute(
+      `SELECT 1 AS ok FROM training_participants
+        WHERE group_id = ? AND user_id = ? AND confirmation_status <> 'recusado'`,
+      [group_id, caller],
+    );
+    if (!callerRow) return res.status(403).json({ message: "Acesso negado." });
+
+    const [result] = await db.execute(
+      `DELETE FROM training_participants
+        WHERE group_id = ? AND user_id = ? AND confirmation_status = 'pendente'`,
+      [group_id, target],
+    );
+    if (result.affectedRows === 0)
+      return res.status(404).json({ message: "Só dá para remover parceiros adicionados que ainda não confirmaram." });
+
+    socketService.emitToRoom(`training:${group_id}`, "training:player_left", { group_id, user_id: target });
+    res.json({ ok: true });
+  } catch (error) {
+    console.error("[removePlayer] ERRO:", error.message);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+// GET /training/confirmations/pending — partidas finalizadas esperando a MINHA confirmação.
+exports.getMyPendingConfirmations = async (req, res) => {
+  try {
+    const me = req.user.id;
+    const cid = clubId(req);
+
+    const [groups] = await db.execute(
+      `SELECT tg.id AS group_id, tg.group_name, tg.created_at,
+              TIMESTAMPADD(HOUR, ${CONFIRM_HOURS}, tg.created_at) AS deadline,
+              c.name AS course_name, adder.name AS added_by_name
+         FROM training_participants tp
+         JOIN training_groups tg ON tg.id = tp.group_id
+         LEFT JOIN courses c ON c.id = tg.course_id
+         LEFT JOIN users adder ON adder.id = tp.added_by
+        WHERE tp.user_id = ? AND tg.club_id = ?
+          AND tp.confirmation_status = 'pendente'
+          AND tg.status = 'finalizado'
+          AND NOW() <= TIMESTAMPADD(HOUR, ${CONFIRM_HOURS}, tg.created_at)
+        ORDER BY tg.created_at DESC`,
+      [me, cid],
+    );
+
+    const result = [];
+    for (const g of groups) {
+      const [holes] = await db.execute(
+        `SELECT ts.hole_number, ts.strokes, COALESCE(h.par, ch.par, 4) AS par
+           FROM training_scores ts
+           JOIN training_groups tg ON tg.id = ts.group_id
+           LEFT JOIN holes h         ON h.course_id = tg.course_id  AND h.hole_number = ts.hole_number
+           LEFT JOIN course_holes ch ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
+          WHERE ts.group_id = ? AND ts.user_id = ?
+          ORDER BY ts.hole_number`,
+        [g.group_id, me],
+      );
+      const [partners] = await db.execute(
+        `SELECT u.name FROM training_participants tp JOIN users u ON u.id = tp.user_id
+          WHERE tp.group_id = ? AND tp.user_id <> ? AND tp.confirmation_status <> 'recusado'
+          ORDER BY tp.joined_at`,
+        [g.group_id, me],
+      );
+      const total = holes.reduce((a, h) => a + Number(h.strokes), 0);
+      const par = holes.reduce((a, h) => a + Number(h.par), 0);
+      result.push({
+        ...g,
+        total_strokes: total,
+        score_to_par: total - par,
+        holes_played: holes.length,
+        holes,
+        partners: partners.map((p) => p.name),
+      });
+    }
+    res.json(result);
+  } catch (error) {
+    console.error("[getMyPendingConfirmations] ERRO:", error.message);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+// POST /training/confirmations/respond { group_id, decision: 'confirmar' | 'recusar' }
+// Só o próprio jogador, só enquanto pendente e dentro do prazo.
+exports.respondConfirmation = async (req, res) => {
+  try {
+    const me = req.user.id;
+    const cid = clubId(req);
+    const group_id = Number(req.body.group_id);
+    const decision = req.body.decision;
+    if (!group_id || !["confirmar", "recusar"].includes(decision))
+      return res.status(400).json({ message: "Resposta inválida." });
+
+    const newStatus = decision === "confirmar" ? "confirmado" : "recusado";
+    const [result] = await db.execute(
+      `UPDATE training_participants tp
+         JOIN training_groups tg ON tg.id = tp.group_id
+          SET tp.confirmation_status = ?, tp.responded_at = NOW()
+        WHERE tp.group_id = ? AND tp.user_id = ? AND tg.club_id = ?
+          AND tp.confirmation_status = 'pendente'
+          AND tg.status = 'finalizado'
+          AND NOW() <= TIMESTAMPADD(HOUR, ${CONFIRM_HOURS}, tg.created_at)`,
+      [newStatus, group_id, me, cid],
+    );
+    if (result.affectedRows === 0)
+      return res.status(409).json({ message: "Esta partida já foi respondida ou o prazo de 48h acabou." });
+
+    socketService.emitToRoom("training:ranking", "training:ranking_updated", { group_id });
+    res.json({ ok: true, confirmation_status: newStatus });
+  } catch (error) {
+    console.error("[respondConfirmation] ERRO:", error.message);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+exports.CONFIRM_HOURS = CONFIRM_HOURS;
