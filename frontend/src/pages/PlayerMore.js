@@ -1,55 +1,39 @@
 // frontend/src/pages/PlayerMore.js
-// Aba MAIS da bottom nav (Onda C · Fase C.2). Concentra o que saiu do
-// menu hambúrguer + shortcuts secundários do PlayerHome:
-//   - Meu Perfil (abre ProfileModal reutilizável)
-//   - Histórico
-//   - Meu Desempenho
-//   - Painel do Organizador (só se isAdminOfCurrentClub)
-//   - Sair da Conta
-//
-// A rota /mais é montada dentro de PlayerShell (App.js), sob PlayerRoute
-// — admin nunca vê essa página; a bottom nav aparece embaixo.
-import React, { useState, useEffect } from "react";
+// Aba MAIS — "modo A" (Onda 2, 2026-11-24). Perfil no topo e uma lista
+// simples: Meu desempenho, Histórico, Meu perfil, Painel do organizador
+// (só admin do clube atual) e, separado, Sair da conta.
+// Rota /mais fica dentro de PlayerShell sob PlayerRoute.
+import React, { useState, useEffect, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { getUser } from "../services/authStorage";
 import { logout } from "../services/session";
-import { useAdminMembership } from "../App";
+import { ThemeContext, useAdminMembership } from "../App";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
+import { mediaUrl } from "../services/media";
 import ProfileModal from "../components/ProfileModal";
-import {
-  LuUser,
-  LuHistory,
-  LuTarget,
-  LuLayoutDashboard,
-  LuLogOut,
-  LuChevronRight,
-} from "react-icons/lu";
+import { LuUser, LuHistory, LuChartColumn, LuLayoutDashboard, LuLogOut, LuChevronRight } from "react-icons/lu";
 
-const MEDIA_BASE = process.env.REACT_APP_MEDIA_URL
-  ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:3001");
-const mediaUrl = (url) => (!url ? "" : url.startsWith("http") ? url : MEDIA_BASE + url);
+const initials = (name) =>
+  (name || "").split(" ").filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || "J";
 
 export default function PlayerMore() {
   const navigate = useNavigate();
   const theme = useBirdifyTheme();
+  const club = useContext(ThemeContext) || {};
   const { isAdmin: isAdminOfCurrentClub } = useAdminMembership();
-  const { space, radius, shadow, text } = theme;
 
   const [user] = useState(() => getUser());
   const [profile, setProfile] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
-    api.get("/users/me/profile")
-      .then((r) => setProfile(r.data))
-      .catch(() => {});
+    api.get("/users/me/profile").then((r) => setProfile(r.data)).catch(() => {});
   }, []);
 
   const handleLogout = () => {
-    // Limpa activeGroup antes de sair — evita que outro usuário no mesmo
-    // dispositivo herde a sessão de partida do anterior (vinha do PlayerHome
-    // antes da Fase C.2). Auto-suficiente: lê o localStorage aqui.
+    // Limpa a sessão de partida antes de sair — outro usuário no mesmo
+    // aparelho não pode herdar o activeGroup do anterior.
     try {
       const saved = JSON.parse(localStorage.getItem("activeGroup") || "null");
       if (saved?.id) {
@@ -67,123 +51,65 @@ export default function PlayerMore() {
   };
 
   const items = [
-    { key: "profile", label: "Meu Perfil", Icon: LuUser, onClick: () => setProfileOpen(true) },
-    { key: "history", label: "Histórico", Icon: LuHistory, onClick: () => navigate("/player-history") },
-    { key: "performance", label: "Meu Desempenho", Icon: LuTarget, onClick: () => navigate("/my-performance") },
+    { key: "performance", label: "Meu desempenho", Icon: LuChartColumn, onClick: () => navigate("/my-performance") },
+    { key: "history", label: "Histórico de partidas", Icon: LuHistory, onClick: () => navigate("/player-history") },
+    { key: "profile", label: "Meu perfil", Icon: LuUser, onClick: () => setProfileOpen(true) },
     ...(isAdminOfCurrentClub
-      ? [{ key: "organizer", label: "Painel do Organizador", Icon: LuLayoutDashboard, onClick: () => navigate("/dashboard") }]
+      ? [{ key: "organizer", label: "Painel do organizador", Icon: LuLayoutDashboard, onClick: () => navigate("/dashboard") }]
       : []),
-    { key: "logout", label: "Sair da Conta", Icon: LuLogOut, danger: true, onClick: handleLogout },
   ];
 
-  const styles = {
-    container: {
-      backgroundColor: theme.bg,
-      minHeight: "100vh",
-      color: theme.textMain,
-      fontFamily: theme.font,
-      padding: `${space[4]}px ${space[4]}px ${space[6]}px`,
-      maxWidth: 560,
-      margin: "0 auto",
-    },
-    userCard: {
-      display: "flex",
-      alignItems: "center",
-      gap: space[3],
-      padding: space[4],
-      backgroundColor: theme.card,
-      border: `1px solid ${theme.border}`,
-      borderRadius: radius.md,
-      boxShadow: shadow.sm,
-      marginBottom: space[5],
-      cursor: "pointer",
-      color: theme.textMain,
-      textAlign: "left",
-      width: "100%",
-    },
-    avatar: {
-      width: 56,
-      height: 56,
-      borderRadius: "50%",
-      objectFit: "cover",
-      border: `1px solid ${theme.border}`,
-      flexShrink: 0,
-    },
-    avatarPlaceholder: {
-      width: 56, height: 56, borderRadius: "50%",
-      backgroundColor: theme.bg,
-      border: `1px solid ${theme.border}`,
-      display: "flex", alignItems: "center", justifyContent: "center",
-      color: theme.textMuted, flexShrink: 0,
-    },
-    row: (danger) => ({
-      display: "flex",
-      alignItems: "center",
-      gap: space[3],
-      width: "100%",
-      padding: `${space[4]}px ${space[4]}px`,
-      backgroundColor: theme.card,
-      border: `1px solid ${theme.border}`,
-      borderRadius: radius.md,
-      boxShadow: shadow.sm,
-      marginBottom: space[2],
-      color: danger ? theme.danger : theme.textMain,
-      cursor: "pointer",
-      textAlign: "left",
-      fontFamily: theme.font,
-    }),
-    rowLabel: { ...text.body, fontWeight: 700, flex: 1, minWidth: 0 },
-    sectionTitle: {
-      ...text.overline,
-      color: theme.textMuted,
-      margin: `${space[5]}px 0 ${space[2]}px 0`,
-    },
+  const rowBtn = {
+    display: "flex", alignItems: "center", gap: 14, width: "100%", padding: "0 16px", minHeight: 56,
+    backgroundColor: "transparent", border: "none", color: theme.textMain, cursor: "pointer", textAlign: "left", fontFamily: "inherit", fontSize: 15,
   };
 
   return (
-    <div style={styles.container}>
-      <h1 style={{ ...text.h1, color: theme.textMain, margin: `0 0 ${space[4]}px 0` }}>
-        Mais
-      </h1>
+    <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, fontFamily: theme.font }}>
+      <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 20px 32px", display: "flex", flexDirection: "column", gap: 20, boxSizing: "border-box" }}>
 
-      {/* Cartão do usuário — clique abre Meu Perfil (mesmo destino do 1º item da lista) */}
-      <button onClick={() => setProfileOpen(true)} style={styles.userCard}>
-        {profile?.profile_photo_url ? (
-          <img
-            src={mediaUrl(profile.profile_photo_url)}
-            alt="Foto de perfil"
-            style={styles.avatar}
-          />
-        ) : (
-          <span style={styles.avatarPlaceholder}>
-            <LuUser size={28} />
+        <section aria-label="Meu perfil" style={{ paddingTop: 16, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, textAlign: "center" }}>
+          {profile?.profile_photo_url ? (
+            <img src={mediaUrl(profile.profile_photo_url)} alt="Foto de perfil" style={{ width: 84, height: 84, borderRadius: 42, objectFit: "cover", border: `3px solid ${theme.accent}` }} />
+          ) : (
+            <span style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: theme.border, border: `3px solid ${theme.accent}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 700, boxSizing: "border-box" }}>
+              {initials(user?.name)}
+            </span>
+          )}
+          <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 20, fontWeight: 700 }}>{user?.name || "Jogador"}</span>
+            <span style={{ fontSize: 13, color: theme.textMuted }}>{club.name || user?.email || ""}</span>
           </span>
-        )}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ ...text.body, fontWeight: 700, color: theme.textMain, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {user?.name || "Jogador"}
-          </div>
-          <div style={{ ...text.caption, color: theme.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {user?.email || ""}
-          </div>
-        </div>
-        <LuChevronRight size={18} color={theme.textMuted} />
-      </button>
+          <button
+            onClick={() => setProfileOpen(true)}
+            style={{ height: 40, padding: "0 16px", borderRadius: 999, border: `1px solid ${theme.border}`, backgroundColor: "transparent", color: theme.textMain, fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+          >
+            Editar perfil
+          </button>
+        </section>
 
-      <div style={styles.sectionTitle}>CONTA E ATIVIDADE</div>
-      {items.map((it) => (
-        <button key={it.key} onClick={it.onClick} style={styles.row(it.danger)}>
-          <it.Icon size={20} color={it.danger ? theme.danger : theme.accent} />
-          <span style={styles.rowLabel}>{it.label}</span>
-          {!it.danger && <LuChevronRight size={18} color={theme.textMuted} />}
-        </button>
-      ))}
+        <section aria-label="Conta e atividade" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <h2 style={{ margin: "0 0 0 4px", fontSize: 12, fontWeight: 600, color: theme.textMuted, textTransform: "uppercase", letterSpacing: 0.6 }}>Conta e atividade</h2>
+          <div style={{ backgroundColor: theme.card, borderRadius: 16, overflow: "hidden" }}>
+            {items.map((it, i) => (
+              <button key={it.key} onClick={it.onClick} style={{ ...rowBtn, borderTop: i ? `1px solid ${theme.border}` : "none" }}>
+                <it.Icon size={20} color={theme.accent} aria-hidden />
+                <span style={{ flexGrow: 1 }}>{it.label}</span>
+                <LuChevronRight size={18} color="#64748b" aria-hidden />
+              </button>
+            ))}
+          </div>
+        </section>
 
-      <ProfileModal
-        isOpen={profileOpen}
-        onClose={() => setProfileOpen(false)}
-        onProfileChange={(next) => setProfile(next)}
-      />
+        <section aria-label="Sair" style={{ backgroundColor: theme.card, borderRadius: 16, overflow: "hidden" }}>
+          <button onClick={handleLogout} style={{ ...rowBtn, color: "#f87171", fontWeight: 600 }}>
+            <LuLogOut size={20} aria-hidden />
+            Sair da conta
+          </button>
+        </section>
+      </div>
+
+      <ProfileModal isOpen={profileOpen} onClose={() => setProfileOpen(false)} onProfileChange={(next) => setProfile(next)} />
     </div>
   );
 }
