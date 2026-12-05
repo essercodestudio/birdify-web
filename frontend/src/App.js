@@ -311,8 +311,9 @@ function App() {
               <Route path="/mais" element={<PlayerRoute><PlayerMore /></PlayerRoute>} />
             </Route>
 
-            {/* Ranking do dia é PÚBLICO — compartilhável sem exigir login. */}
-            <Route path="/training-leaderboard" element={<TrainingLeaderboard />} />
+            {/* Ranking do dia completo (gênero e handicap) exige login; o link
+                compartilhável sem login é /treino/:groupId/ranking e /ranking/dia. */}
+            <Route path="/training-leaderboard" element={<ProtectedRoute><TrainingLeaderboard /></ProtectedRoute>} />
             <Route path="/treino/:groupId/ranking" element={<TrainingRankingPublic />} />
             {/* Rota pública sem âncora — link compartilhável do dia inteiro do clube.
                 Usada como fallback do botão de share quando o usuário não veio

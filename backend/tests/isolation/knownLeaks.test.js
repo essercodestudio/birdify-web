@@ -1,7 +1,6 @@
-// Vazamentos e bugs CONHECIDOS (Etapa 0, 2026-10-23), escritos com o
-// comportamento CORRETO esperado. Ficam como `test.failing` enquanto o
-// bug existir: o suite passa e documenta o buraco. Quando a correção
-// entrar (Onda 1.1), o `test.failing` passa a falhar — aí troca por `test`.
+// Vazamentos e bugs encontrados na Etapa 0 (2026-10-23), escritos com o
+// comportamento CORRETO esperado. Eram `test.failing` até a correção na
+// Onda 0 (2026-11-30); agora são testes normais e protegem contra regressão.
 const db = require("../../db");
 const { api } = require("../helpers/http");
 const { IDS, HOSTS, holeId, resetDb } = require("../helpers/fixtures");
@@ -11,12 +10,12 @@ beforeEach(resetDb);
 const YARDS = { yards_white: 350, yards_yellow: null, yards_blue: null, yards_red: null };
 
 describe("treino do dia — leitura entre clubes", () => {
-  test.failing("jogador de A não lê scores de treino de B", async () => {
+  test("jogador de A não lê scores de treino de B", async () => {
     const res = await api(HOSTS.clubA, IDS.playerA).get(`/api/training/scores/${IDS.trainingB}`);
     expect([403, 404]).toContain(res.status);
   });
 
-  test.failing("jogador de A não lê scorecard de jogador em treino de B", async () => {
+  test("jogador de A não lê scorecard de jogador em treino de B", async () => {
     const res = await api(HOSTS.clubA, IDS.playerA).get(
       `/api/training/scorecard/${IDS.trainingB}/${IDS.playerB}`
     );
@@ -25,7 +24,7 @@ describe("treino do dia — leitura entre clubes", () => {
 });
 
 describe("admin — escrita entre clubes", () => {
-  test.failing("admin A não altera buracos do campo de B via update-holes", async () => {
+  test("admin A não altera buracos do campo de B via update-holes", async () => {
     await api(HOSTS.clubA, IDS.adminA)
       .post("/api/courses/update-holes")
       .send({
@@ -41,7 +40,7 @@ describe("admin — escrita entre clubes", () => {
     expect(hole).toEqual({ par: 4, yards_white: 350 });
   });
 
-  test.failing("admin A não desvincula patrocinador de circuito de B", async () => {
+  test("admin A não desvincula patrocinador de circuito de B", async () => {
     await api(HOSTS.clubA, IDS.adminA).delete(
       `/api/circuits/${IDS.circuitB}/sponsors/${IDS.sponsorB}`
     );
@@ -54,7 +53,7 @@ describe("admin — escrita entre clubes", () => {
 });
 
 describe("bugs funcionais conhecidos", () => {
-  test.failing("admin reabre torneio concluído (front manda 'OPEN')", async () => {
+  test("admin reabre torneio concluído (front manda 'OPEN')", async () => {
     await db.query("UPDATE tournaments SET status = 'concluido' WHERE id = ?", [IDS.tournamentA]);
     const res = await api(HOSTS.clubA, IDS.adminA)
       .put(`/api/tournaments/status/${IDS.tournamentA}`)

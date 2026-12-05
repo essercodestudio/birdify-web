@@ -7,9 +7,8 @@ const { requireAuth, blockAdmin } = require('../middlewares/authMiddleware');
 // (todas as telas consumidoras — DailyTraining, TrainingScorecard,
 // PlayerHistory — estao sob ProtectedRoute). O /ranking/daily/public
 // segue publico pra TrainingRankingPublic (rota /treino/:id/ranking sem
-// login); /ranking/daily (versao logada com categorias, usada pela
-// TrainingLeaderboard) continua sem middleware pra nao quebrar essa tela
-// que hoje nao usa ProtectedRoute — vira TODO reavaliar.
+// login); /ranking/daily (versao com genero e handicap, usada pela
+// TrainingLeaderboard) exige login desde a Onda 0 (2026-11-30).
 //
 // Item 6 (2026-08-28): mutações agora usam blockAdmin em vez de requireAuth.
 // Regra: conta com role=ADMIN nunca marca score, cria/entra/cancela treino,
@@ -29,7 +28,7 @@ router.post('/finish',        blockAdmin, ctrl.finishTraining);
 router.get('/current',        requireAuth, ctrl.getCurrentGroup);
 router.get('/lobbies',        requireAuth, ctrl.getOpenLobbies);
 router.get('/ranking/daily/public', ctrl.getDailyRankingPublic);
-router.get('/ranking/daily',  ctrl.getDailyRanking);
+router.get('/ranking/daily',  requireAuth, ctrl.getDailyRanking); // versão com gênero e handicap: só logado
 router.get('/scorecard/:groupId/:userId', requireAuth, ctrl.getTrainingScorecard);
 router.get('/history/:userId', requireAuth, ctrl.getPlayerHistory);
 

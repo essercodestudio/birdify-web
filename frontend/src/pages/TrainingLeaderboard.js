@@ -20,9 +20,6 @@ function TrainingLeaderboard() {
 
   const [data, setData]               = useState({ ranking: [], hole_scores: [], holesData: [] });
   const [activeTab, setActiveTab]     = useState('ABSOLUTO');
-  // Treino com confirmação (Onda 3): ao vivo mostra pendentes com etiqueta;
-  // oficial mostra só quem confirmou a partida.
-  const [oficial, setOficial]         = useState(false);
   const [expandedKey, setExpandedKey] = useState(null);
   const [shareToast, setShareToast]   = useState(false);
 
@@ -49,12 +46,13 @@ function TrainingLeaderboard() {
 
   const fetchRanking = useCallback(async () => {
     try {
-      const res = await api.get(`/training/ranking/daily${oficial ? '?oficial=1' : ''}`);
+      // Ranking do dia é um só (2026-12-02): sem "ao vivo" x "oficial".
+      const res = await api.get('/training/ranking/daily');
       setData(res.data);
     } catch (err) {
       console.error('Erro ao buscar ranking diário:', err);
     }
-  }, [oficial]);
+  }, []);
 
   useEffect(() => {
     fetchRanking();
@@ -239,25 +237,6 @@ function TrainingLeaderboard() {
         Ranking do Dia
       </h2>
 
-      <div role="tablist" aria-label="Tipo de ranking" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', backgroundColor: theme.card, borderRadius: '12px', padding: '4px', gap: '4px', marginBottom: '8px' }}>
-        {[{ id: false, label: 'Ao vivo' }, { id: true, label: 'Oficial' }].map(t => (
-          <button
-            key={t.label}
-            role="tab"
-            aria-selected={oficial === t.id}
-            onClick={() => setOficial(t.id)}
-            style={{ height: '40px', border: 'none', borderRadius: '9px', fontSize: '14px', cursor: 'pointer', backgroundColor: oficial === t.id ? theme.cardLight : 'transparent', color: oficial === t.id ? '#f8fafc' : theme.textMuted, fontWeight: oficial === t.id ? 600 : 500 }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <p style={{ margin: '0 0 16px', fontSize: '12px', color: theme.textMuted, lineHeight: 1.5 }}>
-        {oficial
-          ? 'Só partidas confirmadas. É este que vale para circuito, histórico e desempenho.'
-          : 'Todo mundo que jogou hoje. Quem ainda não confirmou aparece com a etiqueta "aguardando".'}
-      </p>
-
       <div style={{ ...styles.tabs, overflowX: 'auto', paddingBottom: '4px' }}>
         {tabs.map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)} style={{ ...styles.tabBtn(activeTab === tab), flex: 'none', padding: '11px 16px', whiteSpace: 'nowrap' }}>
@@ -314,11 +293,6 @@ function TrainingLeaderboard() {
                       </span>
                     )}
                   </div>
-                  {player.confirmation_status === 'pendente' && (
-                    <span style={{ display: 'inline-block', fontSize: '10px', fontWeight: 700, color: '#0f172a', backgroundColor: '#fbbf24', borderRadius: '999px', padding: '1px 8px', marginTop: '3px', whiteSpace: 'nowrap' }}>
-                      aguardando
-                    </span>
-                  )}
                   {/* Subtítulo cronológico — aparece APENAS para atletas com múltiplos treinos */}
                   {player.training_label && (
                     <div style={{ fontSize: '10px', color: theme.textMuted, marginTop: '1px' }}>

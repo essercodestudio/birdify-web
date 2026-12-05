@@ -159,23 +159,18 @@ exports.updateHoles = async (req, res) => {
         .json({ error: "Dados dos buracos são obrigatórios." });
     }
 
-    // Pega o course_id do primeiro buraco para verificar permissão
-    const [holeInfo] = await db.execute(
-      "SELECT course_id FROM holes WHERE id = ?",
-      [holes[0].id],
-    );
-    if (holeInfo.length === 0) {
-      return res.status(404).json({ error: "Buraco não encontrado." });
+    // TODOS os buracos enviados precisam ser de campos deste clube (antes só o
+    // primeiro era checado e o resto passava, mesmo sendo de outro clube).
+    const ids = holes.map((h) => Number(h.id));
+    if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
+      return res.status(400).json({ error: "Buraco inválido." });
     }
-
-    const courseId = holeInfo[0].course_id;
-
-    // Verifica se o campo pertence ao clube
-    const [courseCheck] = await db.execute(
-      "SELECT id FROM courses WHERE id = ? AND club_id = ?",
-      [courseId, req.club.id],
+    const [owned] = await db.query(
+      `SELECT h.id FROM holes h JOIN courses c ON c.id = h.course_id
+        WHERE h.id IN (?) AND c.club_id = ?`,
+      [ids, req.club.id],
     );
-    if (courseCheck.length === 0) {
+    if (owned.length !== new Set(ids).size) {
       return res.status(403).json({ error: "Acesso negado a este campo." });
     }
 

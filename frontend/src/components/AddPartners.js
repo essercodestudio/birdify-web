@@ -1,7 +1,7 @@
 // frontend/src/components/AddPartners.js
 // Sala de espera do Treino do dia (modo A · Onda 3): o marcador adiciona os
-// parceiros pelo nome, sem que eles precisem do celular agora. Quem é
-// adicionado entra "pendente" e confirma depois, no próprio app (48h).
+// parceiros do clube pelo nome, sem que eles precisem do celular agora. Desde
+// 2026-12-02 quem é adicionado já entra valendo (sem confirmação depois).
 //
 // Props: groupId, players (lista atual da sala), onChange() pra recarregar,
 //        theme (useBirdifyTheme), maxPlayers (padrão 4).

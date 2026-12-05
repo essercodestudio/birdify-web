@@ -11,10 +11,10 @@ async function autoFinalizeStaleTrainings() {
     const stale = `(created_at < (NOW() - INTERVAL 8 HOUR) OR DATE(created_at) < CURDATE())`;
 
     const [ativos] = await db.query(
-      `SELECT id FROM training_groups WHERE status = 'ativo' AND ${stale}`
+      `SELECT id, club_id FROM training_groups WHERE status = 'ativo' AND ${stale}`
     );
     const [cancelados] = await db.query(
-      `SELECT id FROM training_groups WHERE status = 'aguardando' AND ${stale}`
+      `SELECT id, club_id FROM training_groups WHERE status = 'aguardando' AND ${stale}`
     );
 
     if (ativos.length > 0) {
@@ -36,7 +36,11 @@ async function autoFinalizeStaleTrainings() {
       socketService.emitToRoom(`training:${id}`, 'training:finished', { group_id: id, auto: true });
     });
     if (ativos.length > 0 || cancelados.length > 0) {
-      socketService.emitToRoom('training:ranking', 'training:ranking_updated', { auto: true });
+      // Sala do ranking é por clube: avisa só os clubes que tiveram treino fechado.
+      const clubs = new Set([...ativos, ...cancelados].map((g) => g.club_id));
+      clubs.forEach((cid) => {
+        socketService.emitToRoom(`training:ranking:${cid}`, 'training:ranking_updated', { auto: true });
+      });
       console.log(`🕗 Auto-finalize: ${ativos.length} ativos → finalizado, ${cancelados.length} aguardando → cancelado`);
     }
   } catch (err) {

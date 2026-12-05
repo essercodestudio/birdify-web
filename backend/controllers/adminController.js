@@ -56,7 +56,7 @@ exports.getDashboardKPIs = async (req, res) => {
       // 3. Torneios futuros ativos
       db.query(
         `SELECT COUNT(*) AS n FROM tournaments
-          WHERE club_id = ? AND start_date > NOW() AND status = 'ativo'
+          WHERE club_id = ? AND start_date > NOW() AND status = 'OPEN'
             AND name NOT REGEXP '^Treino [0-9]{4}-[0-9]{2}-[0-9]{2}$'`,
         [cid]
       ),

@@ -1,3 +1,5 @@
-# https://www.robotstxt.org/robotstxt.html
+# Birdify (app)
 User-agent: *
-Disallow:
+Allow: /
+
+Sitemap: https://birdify.com.br/sitemap.xml

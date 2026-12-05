@@ -15,6 +15,8 @@ function generateCode(len = 3) {
 }
 
 const clubId = (req) => req.club?.id || 1;
+// Sala do ranking é por clube: um score num clube não recarrega o ranking dos outros.
+const rankingRoom = (cid) => `training:ranking:${cid}`;
 
 async function userAlreadyInGroup(userId, cid) {
   const [[{ cnt }]] = await db.execute(
@@ -39,8 +41,12 @@ exports.createTable = async (req, res) => {
     if (await userAlreadyInGroup(creator_id, cid))
       return res.status(409).json({ message: "Você já está em um treino em andamento." });
 
-    const [[course]] = await db.execute("SELECT name FROM courses WHERE id = ?", [course_id]);
-    const courseName = course?.name || "Campo";
+    const [[course]] = await db.execute(
+      "SELECT name FROM courses WHERE id = ? AND club_id = ?",
+      [course_id, cid],
+    );
+    if (!course) return res.status(400).json({ message: "Campo inválido para este clube." });
+    const courseName = course.name;
     const now = new Date();
     const dd   = String(now.getDate()).padStart(2, "0");
     const mm   = String(now.getMonth() + 1).padStart(2, "0");
@@ -214,7 +220,7 @@ exports.deleteGroup = async (req, res) => {
     socketService.emitToRoom(`training:${group_id}`, "training:cancelled", {
       group_id, by_creator: true,
     });
-    socketService.emitToRoom("training:ranking", "training:ranking_updated", { group_id });
+    socketService.emitToRoom(rankingRoom(clubId(req)), "training:ranking_updated", { group_id });
 
     res.json({ message: "Treino cancelado." });
   } catch (error) {
@@ -263,15 +269,38 @@ exports.saveScore = async (req, res) => {
   const caller_id   = req.user.id;                // quem está fazendo a requisição
 
   try {
-    if (!group_id || !user_id || !hole_number || isNaN(strokes))
+    if (!group_id || !user_id || !Number.isInteger(hole_number) || !Number.isInteger(strokes))
       return res.status(400).json({ error: "Dados incompletos ou inválidos." });
+    if (strokes < 1 || strokes > 20)
+      return res.status(400).json({ error: "Número de tacadas inválido (1 a 20)." });
 
-    // Garante que quem chama é participante do grupo (impede salvar scores em grupos alheios)
-    const [[{ cnt }]] = await db.execute(
-      "SELECT COUNT(*) AS cnt FROM training_participants WHERE group_id = ? AND user_id = ? AND confirmation_status <> 'recusado'",
-      [group_id, caller_id],
+    // O grupo precisa ser deste clube e estar em andamento: treino finalizado
+    // ou cancelado não aceita mais score.
+    const [[group]] = await db.execute(
+      "SELECT status, course_id FROM training_groups WHERE id = ? AND club_id = ?",
+      [group_id, clubId(req)],
     );
-    if (cnt === 0) return res.status(403).json({ error: "Acesso negado." });
+    if (!group) return res.status(404).json({ error: "Treino não encontrado." });
+    if (group.status !== "ativo")
+      return res.status(409).json({ error: "Este treino não está em andamento." });
+
+    const [[{ holes }]] = await db.execute(
+      "SELECT COUNT(*) AS holes FROM holes WHERE course_id = ?",
+      [group.course_id],
+    );
+    const maxHole = holes > 0 ? holes : 18;
+    if (hole_number < 1 || hole_number > maxHole)
+      return res.status(400).json({ error: "Buraco inválido." });
+
+    // Quem chama e o jogador do score precisam ser participantes do grupo.
+    const [members] = await db.execute(
+      `SELECT user_id FROM training_participants
+        WHERE group_id = ? AND user_id IN (?, ?) AND confirmation_status <> 'recusado'`,
+      [group_id, caller_id, user_id],
+    );
+    const ids = new Set(members.map((m) => Number(m.user_id)));
+    if (!ids.has(caller_id)) return res.status(403).json({ error: "Acesso negado." });
+    if (!ids.has(user_id)) return res.status(400).json({ error: "Jogador não está neste treino." });
 
     await db.execute(
       `INSERT INTO training_scores (group_id, user_id, hole_number, strokes)
@@ -289,7 +318,7 @@ exports.saveScore = async (req, res) => {
     socketService.emitToRoom(`training:${group_id}`, "training:score_saved", {
       group_id, user_id, hole_number, strokes, savedAt,
     });
-    socketService.emitToRoom("training:ranking", "training:ranking_updated", { group_id });
+    socketService.emitToRoom(rankingRoom(clubId(req)), "training:ranking_updated", { group_id });
 
     res.json({ ok: true, strokes, hole: hole_number, savedAt });
   } catch (error) {
@@ -301,9 +330,17 @@ exports.saveScore = async (req, res) => {
 exports.getScores = async (req, res) => {
   try {
     const { groupId } = req.params;
+    const [[owned]] = await db.execute(
+      "SELECT id FROM training_groups WHERE id = ? AND club_id = ?",
+      [groupId, clubId(req)],
+    );
+    if (!owned) return res.status(404).json({ error: "Treino não encontrado." });
     const [results] = await db.execute(
-      "SELECT user_id, hole_number, strokes FROM training_scores WHERE group_id = ?",
-      [groupId],
+      `SELECT ts.user_id, ts.hole_number, ts.strokes
+         FROM training_scores ts
+         JOIN training_groups tg ON tg.id = ts.group_id
+        WHERE ts.group_id = ? AND tg.club_id = ?`,
+      [groupId, clubId(req)],
     );
     res.json(results);
   } catch (error) {
@@ -370,7 +407,7 @@ exports.startTraining = async (req, res) => {
       return res.status(400).json({ message: "Grupo não encontrado ou treino já iniciado." });
 
     socketService.emitToRoom(`training:${group_id}`, "training:started", { group_id });
-    socketService.emitToRoom("training:ranking", "training:ranking_updated", { group_id });
+    socketService.emitToRoom(rankingRoom(clubId(req)), "training:ranking_updated", { group_id });
 
     res.json({ message: "Treino iniciado!" });
   } catch (error) {
@@ -392,11 +429,14 @@ exports.finishTraining = async (req, res) => {
     // marcado todos os buracos. Se algum passasse pela validação client-side
     // (skip por bug/manipulação), gravava treino incompleto no ranking.
     const [[group]] = await db.execute(
-      "SELECT course_id FROM training_groups WHERE id = ? AND club_id = ? AND creator_id = ?",
+      "SELECT course_id, status FROM training_groups WHERE id = ? AND club_id = ? AND creator_id = ?",
       [group_id, cid, creator_id],
     );
     if (!group) {
       return res.status(403).json({ message: "Acesso negado ou treino não encontrado." });
+    }
+    if (group.status !== "ativo") {
+      return res.status(409).json({ message: "Este treino não está em andamento." });
     }
 
     const [[{ hole_count }]] = await db.execute(
@@ -444,7 +484,7 @@ exports.finishTraining = async (req, res) => {
 
     const [result] = await db.execute(
       `UPDATE training_groups SET status = 'finalizado'
-       WHERE id = ? AND club_id = ? AND creator_id = ?`,
+       WHERE id = ? AND club_id = ? AND creator_id = ? AND status = 'ativo'`,
       [group_id, cid, creator_id],
     );
 
@@ -453,7 +493,7 @@ exports.finishTraining = async (req, res) => {
     }
 
     socketService.emitToRoom(`training:${group_id}`, "training:finished", { group_id });
-    socketService.emitToRoom("training:ranking", "training:ranking_updated", { group_id });
+    socketService.emitToRoom(rankingRoom(clubId(req)), "training:ranking_updated", { group_id });
 
     res.json({ message: "Treino finalizado!" });
   } catch (error) {
@@ -464,8 +504,7 @@ exports.finishTraining = async (req, res) => {
 
 exports.getCurrentGroup = async (req, res) => {
   try {
-    const { user_id } = req.query;
-    if (!user_id) return res.json({ group_id: null });
+    const user_id = req.user.id;
 
     const [rows] = await db.execute(
       `SELECT tg.id AS group_id, tg.status
@@ -489,9 +528,8 @@ exports.getCurrentGroup = async (req, res) => {
 
 exports.getOpenLobbies = async (req, res) => {
   try {
-    const { user_id } = req.query;
     const cid = clubId(req);
-    const uid = user_id ? Number(user_id) : 0;
+    const uid = req.user.id;
 
     const [rows] = await db.execute(
       `SELECT
@@ -542,13 +580,10 @@ exports.getOpenLobbies = async (req, res) => {
   }
 };
 
-// Filtro de confirmação do ranking do dia (fragmento fixo, nunca input do cliente):
-//   ao vivo  → todo mundo menos quem disse que não jogou;
-//   oficial  → só quem confirmou (?oficial=1).
-const rankingStatusFilter = (req) =>
-  req.query.oficial === "1"
-    ? "tp.confirmation_status = 'confirmado'"
-    : "tp.confirmation_status <> 'recusado'";
+// Ranking do dia é um só (decisão 2026-12-02: sem "ao vivo" x "oficial").
+// Parceiro adicionado pelo marcador já entra valendo; só fica de fora quem foi
+// recusado/removido (linhas legadas da Onda 3). Fragmento fixo, nunca input do cliente.
+const rankingStatusFilter = () => "tp.confirmation_status <> 'recusado'";
 
 // Versão pública do ranking do dia — mesma agregação, sem dados pessoais
 // sensíveis (gender/handicap). Alimenta a rota pública /treino/:groupId/ranking
@@ -744,6 +779,11 @@ exports.getDailyRanking = async (req, res) => {
 exports.getTrainingScorecard = async (req, res) => {
   try {
     const { groupId, userId } = req.params;
+    const [[owned]] = await db.execute(
+      "SELECT id FROM training_groups WHERE id = ? AND club_id = ?",
+      [groupId, clubId(req)],
+    );
+    if (!owned) return res.status(404).json({ error: "Treino não encontrado." });
     let rows = [];
     try {
       const [r] = await db.execute(
@@ -752,16 +792,18 @@ exports.getTrainingScorecard = async (req, res) => {
          JOIN training_groups tg ON tg.id = ts.group_id
          LEFT JOIN holes h        ON h.course_id = tg.course_id  AND h.hole_number = ts.hole_number
          LEFT JOIN course_holes ch ON ch.course_id = tg.course_id AND ch.hole_number = ts.hole_number
-         WHERE ts.group_id = ? AND ts.user_id = ?
+         WHERE ts.group_id = ? AND ts.user_id = ? AND tg.club_id = ?
          ORDER BY ts.hole_number ASC`,
-        [groupId, userId],
+        [groupId, userId, clubId(req)],
       );
       rows = r;
     } catch (_) {
       const [r] = await db.execute(
-        `SELECT hole_number, strokes, 4 AS par FROM training_scores
-         WHERE group_id = ? AND user_id = ? ORDER BY hole_number ASC`,
-        [groupId, userId],
+        `SELECT ts.hole_number, ts.strokes, 4 AS par FROM training_scores ts
+           JOIN training_groups tg ON tg.id = ts.group_id
+          WHERE ts.group_id = ? AND ts.user_id = ? AND tg.club_id = ?
+          ORDER BY ts.hole_number ASC`,
+        [groupId, userId, clubId(req)],
       );
       rows = r;
     }
@@ -895,7 +937,9 @@ exports.searchPlayers = async (req, res) => {
   }
 };
 
-// POST /training/add-player { group_id, user_id } — participante adiciona parceiro (pendente).
+// POST /training/add-player { group_id, user_id } — participante adiciona parceiro do clube.
+// Desde 2026-12-02 o parceiro entra já confirmado (sem esperar resposta dele):
+// só jogador do clube pode ser adicionado, então vale direto.
 exports.addPlayer = async (req, res) => {
   try {
     const caller = req.user.id;
@@ -947,7 +991,7 @@ exports.addPlayer = async (req, res) => {
     if (existing) {
       await db.execute(
         `UPDATE training_participants
-            SET confirmation_status = 'pendente', added_by = ?, responded_at = NULL,
+            SET confirmation_status = 'confirmado', added_by = ?, responded_at = NULL,
                 admin_resolved_by = NULL, admin_resolved_at = NULL
           WHERE group_id = ? AND user_id = ?`,
         [caller, group_id, target],
@@ -955,7 +999,7 @@ exports.addPlayer = async (req, res) => {
     } else {
       await db.execute(
         `INSERT INTO training_participants (group_id, user_id, confirmation_status, added_by)
-         VALUES (?, ?, 'pendente', ?)`,
+         VALUES (?, ?, 'confirmado', ?)`,
         [group_id, target, caller],
       );
     }
@@ -963,7 +1007,7 @@ exports.addPlayer = async (req, res) => {
     socketService.emitToRoom(`training:${group_id}`, "training:player_joined", {
       group_id, user_id: target, user_name: player.name,
     });
-    res.json({ ok: true, player: { id: player.id, name: player.name, confirmation_status: "pendente" } });
+    res.json({ ok: true, player: { id: player.id, name: player.name, confirmation_status: "confirmado" } });
   } catch (error) {
     console.error("[addPlayer] ERRO:", error.message);
     res.status(500).json({ error: "Erro interno no servidor." });
@@ -995,11 +1039,11 @@ exports.removePlayer = async (req, res) => {
 
     const [result] = await db.execute(
       `DELETE FROM training_participants
-        WHERE group_id = ? AND user_id = ? AND confirmation_status = 'pendente'`,
+        WHERE group_id = ? AND user_id = ? AND added_by IS NOT NULL`,
       [group_id, target],
     );
     if (result.affectedRows === 0)
-      return res.status(404).json({ message: "Só dá para remover parceiros adicionados que ainda não confirmaram." });
+      return res.status(404).json({ message: "Só dá para remover parceiros que foram adicionados pelo nome." });
 
     socketService.emitToRoom(`training:${group_id}`, "training:player_left", { group_id, user_id: target });
     res.json({ ok: true });
@@ -1092,7 +1136,7 @@ exports.respondConfirmation = async (req, res) => {
     if (result.affectedRows === 0)
       return res.status(409).json({ message: "Esta partida já foi respondida ou o prazo de 48h acabou." });
 
-    socketService.emitToRoom("training:ranking", "training:ranking_updated", { group_id });
+    socketService.emitToRoom(rankingRoom(clubId(req)), "training:ranking_updated", { group_id });
     res.json({ ok: true, confirmation_status: newStatus });
   } catch (error) {
     console.error("[respondConfirmation] ERRO:", error.message);

@@ -448,8 +448,10 @@ exports.removeCircuitSponsor = async (req, res) => {
   try {
     const { id: circuit_id, sponsorId } = req.params;
     const [result] = await db.execute(
-      'DELETE FROM circuit_sponsors WHERE circuit_id = ? AND sponsor_id = ?',
-      [circuit_id, sponsorId]
+      `DELETE cs FROM circuit_sponsors cs
+         JOIN circuits c ON c.id = cs.circuit_id
+        WHERE cs.circuit_id = ? AND cs.sponsor_id = ? AND c.club_id = ?`,
+      [circuit_id, sponsorId, req.club.id]
     );
     if (result.affectedRows === 0) return res.status(404).json({ error: 'Vínculo não encontrado.' });
     res.json({ message: 'Patrocinador desvinculado!' });

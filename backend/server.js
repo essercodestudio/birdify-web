@@ -57,15 +57,45 @@ const io = new Server(server, {
 
 socketService.setIo(io);
 
+// Clube da conexão de socket — mesma regra do Detetive de Domínios (host real;
+// fora de produção o Origin pode sobrescrever, pros testes multi-clube).
+async function socketClubId(socket) {
+  try {
+    const h = socket.handshake.headers || {};
+    let domain = String(h.host || "").split(":")[0];
+    if (process.env.NODE_ENV !== "production" && h.origin) {
+      try { domain = new URL(h.origin).hostname; } catch (_) {}
+    }
+    if (domain === "127.0.0.1") domain = "localhost";
+    const [rows] = await db.query("SELECT id FROM clubs WHERE domain = ?", [domain]);
+    return rows.length > 0 ? rows[0].id : 1;
+  } catch (_) {
+    return 1;
+  }
+}
+
 io.on("connection", (socket) => {
-  socket.on("join:training", (groupId) => {
-    socket.join(`training:${groupId}`);
+  const clubIdP = socketClubId(socket);
+  // Só entra na sala de um treino do próprio clube.
+  socket.on("join:training", async (groupId) => {
+    try {
+      const cid = await clubIdP;
+      const [rows] = await db.query(
+        "SELECT id FROM training_groups WHERE id = ? AND club_id = ?",
+        [Number(groupId) || 0, cid]
+      );
+      if (rows.length > 0) socket.join(`training:${rows[0].id}`);
+    } catch (err) {
+      console.error("Erro ao entrar na sala do treino:", err.message);
+    }
   });
   socket.on("leave:training", (groupId) => {
-    socket.leave(`training:${groupId}`);
+    socket.leave(`training:${Number(groupId) || 0}`);
   });
-  socket.on("join:ranking", () => {
-    socket.join("training:ranking");
+  // Ranking do dia: uma sala por clube.
+  socket.on("join:ranking", async () => {
+    const cid = await clubIdP;
+    socket.join(`training:ranking:${cid}`);
   });
 });
 

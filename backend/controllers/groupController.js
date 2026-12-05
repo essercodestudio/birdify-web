@@ -654,6 +654,10 @@ exports.removeDuplaFromGroup = async (req, res) => {
   }
 };
 
+// Handicap informado: número entre 0 e 54 (vazio = não informado).
+const validHandicap = (v) => v === null || v === undefined || v === '' ||
+  (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 54);
+
 // Onda B · Commit 3.10: salva handicap de duplas no lobby (group_duplas.handicap).
 // Body: { group_id, duplas_data: [{ dupla_id, handicap }] }. Multi-tenant via
 // JOIN tournament_groups + tournaments. Nao verifica se a dupla esta no grupo —
@@ -672,6 +676,19 @@ exports.saveGroupDuplaHandicaps = async (req, res) => {
     );
     if (groupCheck.length === 0) {
       return res.status(403).json({ error: 'Grupo não encontrado ou acesso negado.' });
+    }
+    // Só quem joga neste grupo (membro de uma dupla do grupo) declara os handicaps.
+    const [member] = await db.execute(
+      `SELECT 1 FROM group_duplas gd
+         JOIN tournament_dupla_players tdp ON tdp.dupla_id = gd.dupla_id
+        WHERE gd.group_id = ? AND tdp.user_id = ? LIMIT 1`,
+      [group_id, req.user.id]
+    );
+    if (member.length === 0) {
+      return res.status(403).json({ error: 'Você não está neste grupo.' });
+    }
+    if (duplas_data.some(d => !validHandicap(d.handicap))) {
+      return res.status(400).json({ error: 'Handicap inválido (0 a 54).' });
     }
     await Promise.all(duplas_data.map(d =>
       db.execute(
@@ -706,6 +723,18 @@ exports.saveGroupHandicaps = async (req, res) => {
     
     if (groupCheck.length === 0) {
       return res.status(403).json({ error: 'Grupo não encontrado ou acesso negado.' });
+    }
+
+    // Só quem joga neste grupo declara os handicaps do grupo.
+    const [member] = await db.execute(
+      "SELECT 1 FROM group_players WHERE group_id = ? AND user_id = ? LIMIT 1",
+      [group_id, req.user.id]
+    );
+    if (member.length === 0) {
+      return res.status(403).json({ error: 'Você não está neste grupo.' });
+    }
+    if (players_data.some(p => !validHandicap(p.handicap))) {
+      return res.status(400).json({ error: 'Handicap inválido (0 a 54).' });
     }
 
     // Usando Promise.all para atualizar todos os handicaps em paralelo

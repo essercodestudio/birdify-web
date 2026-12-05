@@ -35,12 +35,16 @@ exports.saveScore = async (req, res) => {
 
     // Verifica se o torneio pertence ao clube + pega total_rounds, scoring_type, modality
     const [tournamentCheck] = await db.execute(
-      'SELECT id, total_rounds, scoring_type, modality FROM tournaments WHERE id = ? AND club_id = ?',
+      'SELECT id, total_rounds, scoring_type, modality, status, course_id FROM tournaments WHERE id = ? AND club_id = ?',
       [tournament_id, req.club.id]
     );
 
     if (tournamentCheck.length === 0) {
       return res.status(403).json({ error: 'Torneio não encontrado ou acesso negado.' });
+    }
+    // Torneio concluído não aceita mais score (o admin reabre se precisar corrigir).
+    if (tournamentCheck[0].status === 'concluido') {
+      return res.status(409).json({ error: 'Torneio concluído: o placar está fechado.' });
     }
     const totalRounds = Number(tournamentCheck[0].total_rounds) || 1;
     const scoringType = tournamentCheck[0].scoring_type || 'strokes';
@@ -49,6 +53,22 @@ exports.saveScore = async (req, res) => {
       return res.status(400).json({
         error: `Rodada inválida: torneio tem ${totalRounds} rodada(s), tentou gravar em R${round_number}.`,
       });
+    }
+
+    // Buraco precisa existir no campo da rodada (campo da rodada, senão o do torneio).
+    const hole = Number(hole_number);
+    const [[roundRow]] = await db.execute(
+      'SELECT course_id FROM tournament_rounds WHERE tournament_id = ? AND round_number = ?',
+      [tournament_id, round_number]
+    );
+    const roundCourseId = (roundRow && roundRow.course_id) || tournamentCheck[0].course_id;
+    const [[{ holeCount }]] = await db.execute(
+      'SELECT COUNT(*) AS holeCount FROM holes WHERE course_id = ?',
+      [roundCourseId]
+    );
+    const maxHole = holeCount > 0 ? holeCount : 18;
+    if (!Number.isInteger(hole) || hole < 1 || hole > maxHole) {
+      return res.status(400).json({ error: 'Buraco inválido.' });
     }
 
     // Onda B · Commit 3.3: valida payload por modality e resolve dono do score.
@@ -149,19 +169,24 @@ exports.saveScore = async (req, res) => {
         [tournament_id, round_number, caller_id, ownerDuplaId]
       );
     } else {
+      // Quem marca e o jogador do score precisam estar no MESMO grupo da
+      // rodada (marcador único do grupo). Antes bastava o caller estar em
+      // qualquer grupo, e dava pra gravar score de jogador de outro grupo.
       [membership] = await db.execute(
-        `SELECT 1 FROM group_players gp
-           JOIN tournament_groups tg ON gp.group_id = tg.id
-          WHERE tg.tournament_id = ? AND gp.user_id = ? AND tg.round_number = ?
+        `SELECT 1 FROM group_players gp_caller
+           JOIN group_players gp_target ON gp_target.group_id = gp_caller.group_id
+           JOIN tournament_groups tg ON tg.id = gp_caller.group_id
+          WHERE tg.tournament_id = ? AND tg.round_number = ?
+            AND gp_caller.user_id = ? AND gp_target.user_id = ?
           LIMIT 1`,
-        [tournament_id, caller_id, round_number]
+        [tournament_id, round_number, caller_id, ownerUserId]
       );
     }
     if (membership.length === 0) {
       return res.status(403).json({
         error: modality === 'doubles'
           ? `Acesso negado. Você não pertence ao grupo desta dupla na rodada ${round_number}.`
-          : `Acesso negado. Você não pertence a um grupo da rodada ${round_number} deste torneio.`,
+          : `Acesso negado. Este jogador não está no seu grupo na rodada ${round_number}.`,
       });
     }
 

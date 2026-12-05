@@ -1,4 +1,7 @@
 // Treino com confirmação (Onda 3, 2026-11-24).
+// Mudança 2026-12-02: parceiro adicionado pelo marcador entra JÁ confirmado e o
+// ranking do dia é um só (sem "ao vivo" x "oficial"). Os testes de resposta/
+// recusa abaixo seguem cobrindo linhas legadas 'pendente'/'recusado'.
 // Regras cobertas: adicionar parceiro só do próprio clube e antes de começar;
 // só o próprio jogador responde, dentro de 48h; ranking oficial / desempenho
 // contam só confirmados; recusado some de tudo; admin vê e resolve só alertas
@@ -61,13 +64,13 @@ describe("marcador adiciona parceiro", () => {
     expect(res.status).toBe(404);
   });
 
-  test("parceiro do clube entra como pendente; repetir dá 409", async () => {
+  test("parceiro do clube entra já confirmado; repetir dá 409", async () => {
     const add = await api(HOSTS.clubA, IDS.playerA).post("/api/training/add-player").send({ group_id: groupId, user_id: P30 });
     expect(add.status).toBe(200);
-    expect(await statusOf(groupId, P30)).toBe("pendente");
+    expect(await statusOf(groupId, P30)).toBe("confirmado");
 
     const det = await api(HOSTS.clubA, IDS.playerA).get(`/api/training/group/${groupId}`);
-    expect(det.body.players.find((p) => p.id === P30).confirmation_status).toBe("pendente");
+    expect(det.body.players.find((p) => p.id === P30).confirmation_status).toBe("confirmado");
 
     const again = await api(HOSTS.clubA, IDS.playerA).post("/api/training/add-player").send({ group_id: groupId, user_id: P30 });
     expect(again.status).toBe(409);
@@ -136,14 +139,13 @@ describe("parceiro confirma ou recusa", () => {
     expect(outro.body).toHaveLength(0);
   });
 
-  test("ranking ao vivo mostra o pendente; o oficial não", async () => {
-    const vivo = await api(HOSTS.clubA).get("/api/training/ranking/daily");
-    const linha = vivo.body.ranking.find((r) => r.id === P30 && r.group_id === g);
-    expect(linha.confirmation_status).toBe("pendente");
+  test("ranking do dia é um só: o parceiro aparece (o antigo ?oficial=1 é ignorado)", async () => {
+    const r1 = await api(HOSTS.clubA, IDS.playerA).get("/api/training/ranking/daily");
+    expect(r1.body.ranking.find((r) => r.id === P30 && r.group_id === g)).toBeDefined();
 
-    const oficial = await api(HOSTS.clubA).get("/api/training/ranking/daily?oficial=1");
-    expect(oficial.body.ranking.find((r) => r.id === P30 && r.group_id === g)).toBeUndefined();
-    expect(oficial.body.hole_scores.find((s) => s.user_id === P30 && s.group_id === g)).toBeUndefined();
+    const r2 = await api(HOSTS.clubA, IDS.playerA).get("/api/training/ranking/daily?oficial=1");
+    expect(r2.body.ranking.find((r) => r.id === P30 && r.group_id === g)).toBeDefined();
+    expect(r2.body.hole_scores.find((s) => s.user_id === P30 && s.group_id === g)).toBeDefined();
   });
 
   test("confirmar passa a contar no ranking oficial e no desempenho", async () => {
@@ -155,7 +157,7 @@ describe("parceiro confirma ou recusa", () => {
     const depois = await api(HOSTS.clubA, P30).get("/api/players/me/performance?period=all");
     expect(depois.body.rounds_analyzed).toBe(antes.body.rounds_analyzed + 1);
 
-    const oficial = await api(HOSTS.clubA).get("/api/training/ranking/daily?oficial=1");
+    const oficial = await api(HOSTS.clubA, IDS.playerA).get("/api/training/ranking/daily?oficial=1");
     expect(oficial.body.ranking.find((x) => x.id === P30 && x.group_id === g)).toBeDefined();
 
     const denovo = await api(HOSTS.clubA, P30).post("/api/training/confirmations/respond").send({ group_id: g, decision: "recusar" });
@@ -171,7 +173,7 @@ describe("parceiro confirma ou recusa", () => {
   test("recusar tira do ranking e gera alerta só pro admin do clube", async () => {
     await api(HOSTS.clubA, P30).post("/api/training/confirmations/respond").send({ group_id: g, decision: "recusar" });
 
-    const vivo = await api(HOSTS.clubA).get("/api/training/ranking/daily");
+    const vivo = await api(HOSTS.clubA, IDS.playerA).get("/api/training/ranking/daily");
     expect(vivo.body.ranking.find((x) => x.id === P30 && x.group_id === g)).toBeUndefined();
 
     const alertasA = await api(HOSTS.clubA, IDS.adminA).get("/api/admin/trainings/confirmations");

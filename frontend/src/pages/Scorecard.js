@@ -5,9 +5,12 @@ import syncService from "../services/syncService";
 import { getIncompleteEntries, formatIncompleteSummary } from "../utils/scoreCompleteness";
 import { formatDuplaFromPlayers } from "../utils/duplaName";
 import { useParams, useNavigate } from "react-router-dom";
-import { LuClipboardList, LuCheck, LuPencil, LuTrophy } from "react-icons/lu";
-import HolePhotoBadge from "../components/HolePhotoBadge";
-import HoleDistanceBadge from "../components/HoleDistanceBadge";
+import { LuClipboardList, LuCheck, LuPencil, LuTriangleAlert } from "react-icons/lu";
+import ScorecardHeader from "../components/scorecard/ScorecardHeader";
+import HoleStrip from "../components/scorecard/HoleStrip";
+import HoleHero from "../components/scorecard/HoleHero";
+import PlayerScoreRow from "../components/scorecard/PlayerScoreRow";
+import HoleNavBar from "../components/scorecard/HoleNavBar";
 
 // ─── Pontuação por Resultado (Onda A · commit 6 · 2026-08-31) ────────────────
 // Bate 1:1 com backend RESULT_KINDS + DEFAULT_RESULT_POINTS. Client-side deriva
@@ -608,18 +611,12 @@ function Scorecard() {
       return;
     }
     const key = `${userId}-${hole}`;
+    // Sempre começa no par (2026-12-02): sem marcação, a tela já mostra o par
+    // e o − / + partem dele (par 4: − dá 3, + dá 5).
     const currentScore = parseInt(scores[key]) || 0;
-    let newScore = currentScore + delta;
-
-    // Bônus: se tava 0 e clicou no +, joga o PAR do buraco
-    if (currentScore === 0 && delta > 0) {
-      newScore = currentHoleData.par || 4;
-    }
-
-    if (newScore < 1) {
-      if (delta < 0) return; // Não deixa ficar negativo
-      newScore = 1;
-    }
+    const base = currentScore > 0 ? currentScore : (Number(currentHoleData.par) || 4);
+    const newScore = base + delta;
+    if (newScore < 1) return; // Não deixa ficar abaixo de 1
 
     const updatedScores = { ...scores, [key]: newScore };
     setScores(updatedScores); // Atualiza state imediatamente, mesmo offline
@@ -664,6 +661,43 @@ function Scorecard() {
     if (group?.tournament_id) clearDraftFromLocalStorage(group.tournament_id, hole, currentRound);
   };
 
+  // Grava o par para quem ficou sem marcação nos buracos dados — é o número que
+  // a tela mostrava. Modo resultado grava result_kind 'par' (se o admin não
+  // desativou 'par' neste torneio; aí devolve quem ficou faltando).
+  const parKindEnabled = Object.keys(resultKindEnabledMap).length === 0 || !!resultKindEnabledMap.par;
+  const fillParForHoles = (holes) => {
+    const filledScores = {};
+    const filledKinds = {};
+    let missing = null;
+    holes.forEach((h) => {
+      const hd = holesData.find(x => Number(x.hole_number || x.hole) === Number(h));
+      const par = Number(hd?.par) || 0;
+      if (!par) return;
+      players.forEach((p) => {
+        const key = `${p.id}-${h}`;
+        if (Number(scores[key]) > 0) return;
+        if (inputMode === 'result') {
+          if (!parKindEnabled) { missing = missing || p; return; }
+          filledKinds[key] = 'par';
+          filledScores[key] = par;
+          enqueueScore(p.id, h, par, 'par');
+        } else {
+          filledScores[key] = par;
+          enqueueScore(p.id, h, par);
+        }
+      });
+    });
+    if (Object.keys(filledScores).length) setScores(prev => ({ ...prev, ...filledScores }));
+    if (Object.keys(filledKinds).length) setResultKinds(prev => ({ ...prev, ...filledKinds }));
+    return missing;
+  };
+
+  const openSummary = () => {
+    const missing = fillParForHoles([...new Set([...playedHoles, currentHole])]);
+    if (missing) { alert(`Falta anotar o resultado de: ${missing.name}`); return; }
+    setShowSummary(true);
+  };
+
   const changeHole = (delta) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -673,13 +707,10 @@ function Scorecard() {
       const holeBeforeChange = currentHole;
 
       if (delta > 0) {
-        const missingPlayer = players.find((p) => {
-          const score = scores[`${p.id}-${holeBeforeChange}`];
-          return !score || score === 0;
-        });
-
+        // Quem não foi mexido fica com o par (o número que estava na tela).
+        const missingPlayer = fillParForHoles([holeBeforeChange]);
         if (missingPlayer) {
-          alert(`Falta anotar o score de: ${missingPlayer.name}`);
+          alert(`Falta anotar o resultado de: ${missingPlayer.name}`);
           return;
         }
       }
@@ -690,7 +721,7 @@ function Scorecard() {
 
       if (delta > 0) {
         if (!isReviewMode && playedHoles.length >= 18) {
-          setShowSummary(true);
+          openSummary();
           return;
         }
 
@@ -729,6 +760,26 @@ function Scorecard() {
             setScores(prev => ({ ...prev, ...draftData }));
           }
         }
+      }
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  // Modelo A1: toque na faixa de buracos. Só abre buracos já liberados
+  // (playedHoles) — avançar pra buraco novo continua pelo botão de baixo, que
+  // confere se todos marcaram. Mesmo lock + flush do changeHole.
+  const goToHole = (target) => {
+    const n = Number(target);
+    if (busyRef.current || n === Number(currentHole) || !playedHoles.includes(n)) return;
+    busyRef.current = true;
+    try {
+      flushPendingTimersForHole(currentHole);
+      setCurrentHole(n);
+      sessionStorage.setItem(`scorecard_hole_${groupId}`, n);
+      if (group?.tournament_id) {
+        const draftData = loadDraftFromLocalStorage(group.tournament_id, n, currentRound);
+        if (draftData) setScores(prev => ({ ...prev, ...draftData }));
       }
     } finally {
       busyRef.current = false;
@@ -960,225 +1011,210 @@ function Scorecard() {
     );
   }
 
+  // ── Modelo A1 (2026-12-02): faixa de buracos, foto do buraco, linhas com
+  // avatar e − [número colorido] +, barra fixa B{anterior} / Buraco {próximo}.
+  const totalHoles = holesData.length > 0 ? holesData.length : 18;
+  const parOf = (n) => {
+    const h = holesData.find(hd => Number(hd.hole_number || hd.hole) === Number(n));
+    return h ? Number(h.par) : null;
+  };
+  const grossToPar = (entityId) => {
+    let diff = 0, any = false;
+    for (let h = 1; h <= 18; h++) {
+      const s = Number(scores[`${entityId}-${h}`]);
+      const par = parOf(h);
+      if (s > 0 && par) { diff += s - par; any = true; }
+    }
+    return any ? diff : null;
+  };
+  const isHoleDone = (n) => players.length > 0 && players.every(p => Number(scores[`${p.id}-${n}`]) > 0);
+  const prevHole = currentHole - 1 < 1 ? 18 : currentHole - 1;
+  const nextHole = currentHole + 1 > 18 ? 1 : currentHole + 1;
+  const isFinalStep = !isReviewMode && playedHoles.length >= 18;
+  // Multi-rodada: chip "R2 de 3"; o dia da rodada vai no subtítulo.
+  const roundLabel = totalRounds > 1 ? `R${currentRound} de ${totalRounds}` : null;
+  const roundInfo = totalRounds > 1 ? rounds.find(r => Number(r.round_number) === currentRound) : null;
+  const roundDay = roundInfo?.round_date
+    ? new Date(roundInfo.round_date).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit' })
+    : '';
+
   return (
-    <div style={styles.container}>
-      <div style={styles.header}>
-        <div style={styles.headerInfo}>
-          <small style={{ color: theme.textMuted, textTransform: "uppercase", letterSpacing: "1px" }}>{group.tournament_name}</small>
-          <h3 style={{ margin: "5px 0", color: "#fff" }}>{group.group_name}</h3>
-          {totalRounds > 1 && (() => {
-            // Badge da rodada atual. Item 5 · commit 4: só aparece pra multi-rodada.
-            // Mostra "R2 · Sáb 30/08" — dia BRT do round vindo do backend.
-            const roundInfo = rounds.find(r => Number(r.round_number) === currentRound);
-            const dayBR = roundInfo ? new Date(roundInfo.round_date).toLocaleDateString('pt-BR', {
-              timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit'
-            }) : '';
-            return (
-              <div style={{
-                display: "inline-block", marginTop: 4, padding: "3px 10px",
-                borderRadius: 12, fontSize: 11, fontWeight: "bold",
-                backgroundColor: "rgba(234,179,8,0.15)", color: theme.gold,
-                border: `1px solid ${theme.gold}55`,
-              }}>
-                R{currentRound} de {totalRounds}{dayBR ? ` · ${dayBR}` : ''}
+    <div style={{ backgroundColor: theme.bg, minHeight: "100dvh", color: theme.textMain }}>
+      <div style={{ maxWidth: 480, margin: "0 auto", minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
+        <ScorecardHeader
+          title={group.tournament_name || "Torneio"}
+          subtitle={[group.group_name, roundDay].filter(Boolean).join(" · ")}
+          syncStatus={syncStatus}
+          roundLabel={roundLabel}
+          onBack={() => { flushPendingTimersForHole(currentHole); navigate("/"); }}
+          onRanking={openLeaderboard}
+        />
+
+        <HoleStrip
+          total={totalHoles}
+          current={currentHole}
+          isDone={isHoleDone}
+          canOpen={(n) => playedHoles.includes(n)}
+          onSelect={goToHole}
+        />
+
+        <HoleHero hole={currentHoleData} holeNumber={currentHole} totalHoles={totalHoles} slotMap={slotMap} />
+
+        {/* Bloco D · hotfix 2026-08-29: rodada fixa pelo grupo (sem seletor R1/R2/R3). */}
+
+        {signature && signature.invalidated_at && (
+          <div style={{
+            margin: "0 12px 10px", padding: "12px 14px", textAlign: "left",
+            backgroundColor: "rgba(239,68,68,0.12)", border: `1px solid ${theme.danger}`, borderRadius: 12,
+          }}>
+            <div style={{ fontWeight: "bold", color: "#f87171", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+              <LuTriangleAlert size={16} aria-hidden />
+              Cartão invalidado após ajuste do administrador
+            </div>
+            <div style={{ fontSize: 12, color: theme.textMain, marginBottom: 4 }}>
+              Assinado em {new Date(signature.signed_at).toLocaleString("pt-BR")} por {signature.signed_by_name}.
+              Invalidado em {new Date(signature.invalidated_at).toLocaleString("pt-BR")}.
+            </div>
+            {signature.invalidated_reason && (
+              <div style={{ fontSize: 12, color: theme.textMuted, fontStyle: "italic" }}>
+                {signature.invalidated_reason}
               </div>
+            )}
+          </div>
+        )}
+        {signature && !signature.invalidated_at && (
+          <div style={{
+            margin: "0 12px 10px", padding: "10px 14px", textAlign: "left", fontSize: 12,
+            backgroundColor: "rgba(34,197,94,0.10)", border: `1px solid ${theme.accent}55`, borderRadius: 12,
+          }}>
+            <span style={{ color: "#4ade80", fontWeight: "bold" }}>Cartão assinado</span>
+            <span style={{ color: theme.textMuted }}>
+              {" "}em {new Date(signature.signed_at).toLocaleString("pt-BR")} por {signature.signed_by_name}.
+            </span>
+          </div>
+        )}
+
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8, padding: "0 12px 16px" }}>
+          {players.map((p) => {
+            const score = scores[`${p.id}-${currentHole}`];
+            const kind = resultKinds[`${p.id}-${currentHole}`];
+            const par = currentHoleData.par || 4;
+            // Onda B · Commit 3.11: duplas nao tem gender individual — perfil so pra individuais.
+            const perfil = p._isDupla ? null : calcularPerfilGolfista(p.gender, p.handicap);
+            // Fase 2 · Commit 2.5: HDCP/tee so aparecem se o torneio pede handicap.
+            const detail = askHandicap ? (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                {perfil && (
+                  <span
+                    title={`Tee ${perfil.tee.nome} · ${perfil.cat}`}
+                    aria-label={`Tee ${perfil.tee.nome}`}
+                    style={{
+                      width: 9, height: 9, borderRadius: "50%", backgroundColor: perfil.tee.cor,
+                      border: perfil.tee.nome === "Branco" || perfil.tee.nome === "Preto" ? "1px solid #94a3b8" : "none",
+                    }}
+                  />
+                )}
+                HCP {p.handicap ?? 0}
+              </span>
+            ) : null;
+
+            if (inputMode !== 'strokes') {
+              const pts = calculateTotal(p.id, p.handicap).points;
+              return (
+                <PlayerScoreRow
+                  key={p.id}
+                  id={p.id}
+                  name={p.name}
+                  isDupla={p._isDupla}
+                  detail={<>{detail}<span style={{ fontWeight: 800, color: "#facc15" }}>{pts} pt{pts === 1 ? "" : "s"}</span></>}
+                  toPar={null}
+                  strokes={score || (parKindEnabled ? par : undefined)}
+                  par={par}
+                  readOnly
+                >
+                  {/* ResultPicker: um chip por resultKind válido pro par (sem debounce). */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+                    {RESULT_KINDS
+                      // Bloco 2 · Commit 2.3: esconde kinds desativados pelo admin.
+                      .filter(k => Object.keys(resultKindEnabledMap).length === 0 || resultKindEnabledMap[k])
+                      .map(k => {
+                        const derived = deriveStrokesFromResult(par, k);
+                        const impossible = derived === null;
+                        // Sem marcação ainda: o chip Par já aparece escolhido.
+                        const active = kind ? kind === k : (!score && parKindEnabled && k === 'par');
+                        const baseColor = RESULT_COLORS[k];
+                        return (
+                          <button
+                            key={k}
+                            type="button"
+                            disabled={impossible}
+                            aria-pressed={active}
+                            onClick={() => handleResultPick(p.id, k, currentHole)}
+                            title={impossible ? `Impossível em par ${par}` : `${RESULT_LABELS[k]} — ${derived} tacada(s) · ${resultPointsMap[k] ?? '?'} pt(s)`}
+                            style={{
+                              minHeight: 48, padding: '6px 4px', borderRadius: 10,
+                              border: `1.5px solid ${active ? baseColor : theme.cardLight}`,
+                              backgroundColor: active ? `${baseColor}2e` : theme.bg,
+                              color: impossible ? '#64748b' : (active ? baseColor : theme.textMain),
+                              cursor: impossible ? 'not-allowed' : 'pointer',
+                              opacity: impossible ? 0.45 : 1,
+                              fontSize: 12, fontWeight: active ? 800 : 600, textAlign: 'center', lineHeight: 1.15,
+                            }}
+                          >
+                            <div>{RESULT_LABELS[k]}</div>
+                            <div style={{ fontSize: 10, color: active ? baseColor : theme.textMuted, marginTop: 2 }}>
+                              {impossible ? '—' : `${resultPointsMap[k] ?? '?'} pt`}
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </PlayerScoreRow>
+              );
+            }
+
+            return (
+              <PlayerScoreRow
+                key={p.id}
+                id={p.id}
+                name={p.name}
+                isDupla={p._isDupla}
+                detail={detail}
+                toPar={grossToPar(p.id)}
+                totalText="no total"
+                strokes={score || par}
+                par={par}
+                onMinus={() => handleScoreChange(p.id, -1, currentHole)}
+                onPlus={() => handleScoreChange(p.id, 1, currentHole)}
+              />
             );
-          })()}
-          {(!syncStatus.online || syncStatus.pending > 0) && (
-            <div
-              title={syncStatus.online ? "Sincronizando tacadas pendentes..." : "Sem conexão — tacadas serão enviadas ao reconectar"}
+          })}
+
+          {isReviewMode && (
+            <button
+              type="button"
+              onClick={openSummary}
               style={{
-                display: "inline-flex", alignItems: "center", gap: "6px",
-                marginTop: "4px", padding: "3px 8px", borderRadius: "12px",
-                fontSize: "11px", fontWeight: "bold",
-                backgroundColor: syncStatus.online ? "rgba(234,179,8,0.15)" : "rgba(239,68,68,0.15)",
-                color: syncStatus.online ? theme.gold : theme.danger,
-                border: `1px solid ${syncStatus.online ? theme.gold : theme.danger}55`,
+                width: "100%", height: 52, marginTop: 8, borderRadius: 14, cursor: "pointer",
+                backgroundColor: "transparent", color: theme.textMain, fontSize: 15, fontWeight: 800,
+                border: `1.5px solid ${theme.accent}`, display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
               }}
             >
-              <span style={{
-                width: "6px", height: "6px", borderRadius: "50%",
-                backgroundColor: syncStatus.online ? theme.gold : theme.danger,
-                animation: "birdifyPulse 1.5s infinite",
-              }} />
-              {syncStatus.online
-                ? `Sincronizando${syncStatus.pending > 0 ? ` (${syncStatus.pending})` : ""}`
-                : `Aguardando Conexão${syncStatus.pending > 0 ? ` (${syncStatus.pending})` : ""}`}
-            </div>
+              <LuClipboardList size={18} aria-hidden />
+              Conferir e assinar cartão
+            </button>
           )}
         </div>
-        <button onClick={openLeaderboard} style={styles.leaderboardBtn}>
-          <LuTrophy size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
-          Ranking
-        </button>
+
+        <HoleNavBar
+          prevHole={prevHole}
+          prevDisabled={!playedHoles.includes(prevHole)}
+          onPrev={() => changeHole(-1)}
+          nextLabel={isFinalStep ? "Conferir cartão" : `Buraco ${nextHole}`}
+          isFinal={isFinalStep}
+          onNext={() => changeHole(1)}
+        />
       </div>
-      <style>{`@keyframes birdifyPulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }`}</style>
-
-      {/* Bloco D · hotfix 2026-08-29: seletor de pills R1/R2/R3 REMOVIDO.
-          A rodada e fixa pelo grupo do jogador (badge no header ja mostra qual).
-          Ver rodadas anteriores/proximas: Ranking ou Meu Desempenho. */}
-
-      {signature && signature.invalidated_at && (
-        <div style={{
-          marginBottom: 14, padding: "12px 14px",
-          backgroundColor: "rgba(239,68,68,0.12)",
-          border: `1px solid ${theme.danger}`,
-          borderRadius: 10, textAlign: "left",
-        }}>
-          <div style={{ fontWeight: "bold", color: theme.danger, marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
-            ⚠ Cartão invalidado após ajuste do administrador
-          </div>
-          <div style={{ fontSize: 12, color: theme.textMain, marginBottom: 4 }}>
-            Assinado em {new Date(signature.signed_at).toLocaleString("pt-BR")} por {signature.signed_by_name}.
-            Invalidado em {new Date(signature.invalidated_at).toLocaleString("pt-BR")}.
-          </div>
-          {signature.invalidated_reason && (
-            <div style={{ fontSize: 11, color: theme.textMuted, fontStyle: "italic" }}>
-              {signature.invalidated_reason}
-            </div>
-          )}
-        </div>
-      )}
-      {signature && !signature.invalidated_at && (
-        <div style={{
-          marginBottom: 14, padding: "10px 14px",
-          backgroundColor: "rgba(34,197,94,0.10)",
-          border: `1px solid ${theme.accent}55`,
-          borderRadius: 10, textAlign: "left", fontSize: 12,
-        }}>
-          <span style={{ color: theme.accent, fontWeight: "bold" }}>Cartão assinado</span>
-          <span style={{ color: theme.textMuted }}>
-            {" "}em {new Date(signature.signed_at).toLocaleString("pt-BR")} por {signature.signed_by_name}.
-          </span>
-        </div>
-      )}
-
-      <div style={styles.holeNav}>
-        <button style={styles.navBtn} onClick={() => changeHole(-1)}>◀</button>
-        <div>
-          <div style={{ ...styles.holeTitle, display: "inline-flex", alignItems: "center", gap: 10 }}>
-            Buraco {currentHole}
-            <HolePhotoBadge imagePath={currentHoleData.image_path} holeNumber={currentHole} />
-          </div>
-          <div style={{ textAlign: "center" }}>
-            <span style={styles.parInfo}>PAR {currentHoleData.par}</span>
-          </div>
-          <div style={{ marginTop: 4, display: "flex", justifyContent: "center" }}>
-            <HoleDistanceBadge hole={currentHoleData} slotMap={slotMap} />
-          </div>
-          {/* Pills de yards por tee agora vêm dentro do HoleDistanceBadge acima —
-              evita duplicação. Cores yellow/red antigas estavam trocadas (yellow→preto,
-              red→verde); o componente novo tem as cores corretas do padrão de golfe. */}
-        </div>
-        <button style={styles.navBtn} onClick={() => changeHole(1)}>▶</button>
-      </div>
-
-      <div>
-        {players.map((p) => {
-          const score = scores[`${p.id}-${currentHole}`];
-          const kind = resultKinds[`${p.id}-${currentHole}`];
-          // Onda B · Commit 3.11: duplas nao tem gender individual — calcula
-          // perfil so pra individuais. UI ja bifurca renderizacao em p._isDupla.
-          const perfil = p._isDupla ? { tee: { cor: '#94a3b8', nome: 'Branco' }, cat: '—' } : calcularPerfilGolfista(p.gender, p.handicap);
-          const par = currentHoleData.par || 4;
-
-          // Onda A · commit 6: em modo 'result', card vira coluna (info em cima,
-          // ResultPicker embaixo) pra caber os 8 botões sem apertar. Em modo
-          // 'strokes' mantém layout horizontal antigo (info | +/-).
-          const cardStyle = inputMode === 'result'
-            ? { ...styles.playerCard, flexDirection: 'column', alignItems: 'stretch', gap: 12 }
-            : styles.playerCard;
-
-          return (
-            <div key={p.id} style={cardStyle}>
-              <div style={styles.playerName}>
-                <div style={{ fontSize: "16px", color: "#fff" }}>{p.name}</div>
-                {/* Fase 2 · Commit 2.5: linha secundaria (HDCP dupla ou
-                    TEE/M/HDCP individual) so aparece se o torneio pede
-                    handicap. Sem askHandicap, calcularPerfilGolfista cairia em
-                    "Preto/M1/HDCP 0" visualmente errado — esconder eh mais
-                    honesto que mostrar valor derivado de handicap=NULL. */}
-                {askHandicap && p._isDupla ? (
-                  <div style={{ marginTop: 4, fontSize: 11, color: theme.textMuted }}>
-                    HDCP {p.handicap ?? 0}
-                  </div>
-                ) : askHandicap && !p._isDupla ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px", fontSize: "11px", color: theme.textMuted }}>
-                    <span style={{
-                      width: "10px", height: "10px", borderRadius: "50%",
-                      backgroundColor: perfil.tee.cor,
-                      border: perfil.tee.nome === "Branco" ? "1px solid #94a3b8" : "none"
-                    }}></span>
-                    TEE {perfil.tee.nome.toUpperCase()} • {perfil.cat} • HDCP {p.handicap || 0}
-                  </div>
-                ) : null}
-              </div>
-
-              {inputMode === 'strokes' ? (
-                <div style={styles.scoreControl}>
-                  <button style={{ ...styles.scoreBtn, ...styles.minus }} onClick={() => handleScoreChange(p.id, -1, currentHole)}>-</button>
-                  <span style={{ ...styles.scoreValue, color: score ? (score < par ? theme.accent : score > par ? theme.danger : "white") : theme.cardLight }}>
-                    {score ? score : "0"}
-                  </span>
-                  <button style={{ ...styles.scoreBtn, ...styles.plus }} onClick={() => handleScoreChange(p.id, 1, currentHole)}>+</button>
-                </div>
-              ) : (
-                // ResultPicker: um chip por resultKind válido pro par. Kind
-                // selecionado ganha borda accent + fundo pigmentado da própria
-                // cor (verde/cinza/vermelho/amarelo). O clique dispara
-                // handleResultPick (sem debounce, enqueue imediato).
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-                  {RESULT_KINDS
-                    // Bloco 2 · Commit 2.3: esconde kinds que o admin desativou
-                    // neste torneio. Mapa vazio (torneio strokes / backend antigo)
-                    // → todos aparecem, comportamento inalterado.
-                    .filter(k => Object.keys(resultKindEnabledMap).length === 0 || resultKindEnabledMap[k])
-                    .map(k => {
-                    const derived = deriveStrokesFromResult(par, k);
-                    const impossible = derived === null;
-                    const active = kind === k;
-                    const baseColor = RESULT_COLORS[k];
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        disabled={impossible}
-                        onClick={() => handleResultPick(p.id, k, currentHole)}
-                        title={impossible ? `Impossível em par ${par}` : `${RESULT_LABELS[k]} — ${derived} tacada(s) · ${resultPointsMap[k] ?? '?'} pt(s)`}
-                        style={{
-                          padding: '10px 6px',
-                          borderRadius: 8,
-                          border: `1px solid ${active ? baseColor : theme.cardLight}`,
-                          backgroundColor: active ? `${baseColor}33` : theme.bg,
-                          color: impossible ? theme.cardLight : (active ? baseColor : theme.textMain),
-                          cursor: impossible ? 'not-allowed' : 'pointer',
-                          opacity: impossible ? 0.4 : 1,
-                          fontSize: 12,
-                          fontWeight: active ? 800 : 600,
-                          textAlign: 'center',
-                          lineHeight: 1.1,
-                        }}
-                      >
-                        <div>{RESULT_LABELS[k]}</div>
-                        <div style={{ fontSize: 10, opacity: 0.75, marginTop: 2 }}>
-                          {impossible ? '—' : `${resultPointsMap[k] ?? '?'}pt`}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {isReviewMode && (
-        <button style={styles.reviewBtn} onClick={() => setShowSummary(true)}>
-          <LuClipboardList size={16} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
-          Finalizar Cartão
-        </button>
-      )}
     </div>
   );
 }

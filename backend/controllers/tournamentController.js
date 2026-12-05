@@ -657,14 +657,15 @@ exports.deleteTournament = async (req, res) => {
 exports.toggleStatus = async (req, res) => {
     try {
         const { id } = req.params;
-        const { status } = req.body; // Vai receber 'ativo' ou 'concluido'
-        
-        // Validação básica
-        if (!['ativo', 'concluido'].includes(status)) {
-            return res.status(400).json({ 
-                error: 'Status inválido. Use "ativo" ou "concluido".' 
+        // O banco aceita só 'OPEN' (aberto) e 'concluido'. 'ativo' é o nome
+        // antigo de "aberto" e vira 'OPEN' (reabrir dava erro antes).
+        const raw = req.body.status === 'ativo' ? 'OPEN' : req.body.status;
+        if (!['OPEN', 'concluido'].includes(raw)) {
+            return res.status(400).json({
+                error: 'Status inválido. Use "OPEN" ou "concluido".'
             });
         }
+        const status = raw;
         
         const [result] = await db.execute('UPDATE tournaments SET status = ? WHERE id = ? AND club_id = ?', [status, id, req.club.id]);
         

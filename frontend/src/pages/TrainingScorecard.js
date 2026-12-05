@@ -7,21 +7,14 @@ import { getUser } from '../services/authStorage';
 import { socket } from '../services/socket';
 import { useClub } from '../context/ClubContext';
 import { LuArrowLeft, LuTrophy, LuCopy, LuTrash2, LuLogOut, LuCircleCheck, LuCheck, LuPencil, LuEye, LuClipboardList } from 'react-icons/lu';
-import HolePhotoBadge from '../components/HolePhotoBadge';
-import HoleDistanceBadge from '../components/HoleDistanceBadge';
+import ScorecardHeader from '../components/scorecard/ScorecardHeader';
+import HoleStrip from '../components/scorecard/HoleStrip';
+import HoleHero from '../components/scorecard/HoleHero';
+import PlayerScoreRow from '../components/scorecard/PlayerScoreRow';
+import HoleNavBar from '../components/scorecard/HoleNavBar';
 import TeeSuggestionChip from '../components/TeeSuggestionChip';
 import AddPartners from '../components/AddPartners';
 import BackButton from '../components/BackButton';
-
-const getScoreColor = (strokes, par, cardLight, gold, danger) => {
-  const s = Number(strokes), p = Number(par) || 4;
-  if (!s) return cardLight;
-  const diff = s - p;
-  if (s === 1 || diff <= -2) return gold;
-  if (diff === -1)            return '#4ade80';
-  if (diff === 0)             return '#cbd5e1';
-  return danger;
-};
 
 const holeBoxStyle = (strokes, par) => {
   const s = Number(strokes), p = Number(par) || 4;
@@ -488,10 +481,12 @@ function TrainingScorecard() {
       return;
     }
     const key = `${userId}-${hole}`;
-    const cur = parseInt(scores[key]) || 0;
-    let next  = cur + delta;
-    if (cur === 0 && delta > 0) next = currentHoleData.par || 4;
-    if (next < 1) { if (delta < 0) return; next = 1; }
+    // Sempre começa no par (2026-12-02): sem marcação, a tela já mostra o par
+    // e o − / + partem dele (par 4: − dá 3, + dá 5).
+    const cur  = parseInt(scores[key]) || 0;
+    const base = cur > 0 ? cur : (Number(currentHoleData.par) || 4);
+    const next = base + delta;
+    if (next < 1) return;
 
     lastLocalTouchAt.current[key] = Date.now();
     setScores(prev => ({ ...prev, [key]: next }));
@@ -518,6 +513,34 @@ function TrainingScorecard() {
     });
   };
 
+  // Grava o par para quem ficou sem marcação nos buracos dados — é o número que
+  // a tela mostrava. Só o marcador grava. Retorna quantos foram preenchidos.
+  const fillParForHoles = (holes) => {
+    if (!isCreator) return 0;
+    const filled = {};
+    holes.forEach(h => {
+      const hd = holesData.find(x => Number(x.hole_number || x.hole) === Number(h));
+      const par = Number(hd?.par) || (Number(h) === Number(currentHole) ? Number(currentHoleData.par) || 4 : 0);
+      if (!par) return;
+      players.forEach(p => {
+        const key = `${p.id}-${h}`;
+        if (!(Number(scores[key]) > 0)) {
+          filled[key] = par;
+          lastLocalTouchAt.current[key] = Date.now();
+          enqueueScore(p.id, h, par);
+        }
+      });
+    });
+    const n = Object.keys(filled).length;
+    if (n) setScores(prev => ({ ...prev, ...filled }));
+    return n;
+  };
+
+  const openSummary = () => {
+    fillParForHoles([...new Set([...playedHoles, currentHole])]);
+    setShowSummary(true);
+  };
+
   const flushAllPendingTimers = () => {
     Object.entries(saveTimers.current).forEach(([key, timerId]) => {
       clearTimeout(timerId);
@@ -537,10 +560,10 @@ function TrainingScorecard() {
     const holeBeforeChange = currentHole;
     try {
       if (delta > 0) {
-        const missing = players.find(p => !(scores[`${p.id}-${holeBeforeChange}`] > 0));
-        if (missing) { alert(`Falta anotar o score de: ${missing.name}`); return; }
+        // Quem não foi mexido fica com o par (o número que estava na tela).
         flushPendingTimersForHole(holeBeforeChange);
-        if (!isReviewMode && playedHoles.length >= 18) { setShowSummary(true); return; }
+        fillParForHoles([holeBeforeChange]);
+        if (!isReviewMode && playedHoles.length >= 18) { openSummary(); return; }
         let next = holeBeforeChange + 1; if (next > 18) next = 1;
         if (!playedHoles.includes(next)) setPlayedHoles(prev => [...prev, next]);
         sessionStorage.setItem(sessionKey, next);
@@ -551,6 +574,21 @@ function TrainingScorecard() {
         sessionStorage.setItem(sessionKey, prev);
         setCurrentHole(prev);
       }
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  // Modelo A1: toque na faixa de buracos. Só abre buracos já liberados
+  // (playedHoles); avançar pra buraco novo continua pelo botão de baixo.
+  const goToHole = (target) => {
+    const n = Number(target);
+    if (busyRef.current || n === Number(currentHole) || !playedHoles.includes(n)) return;
+    busyRef.current = true;
+    try {
+      flushPendingTimersForHole(currentHole);
+      sessionStorage.setItem(sessionKey, n);
+      setCurrentHole(n);
     } finally {
       busyRef.current = false;
     }
@@ -701,7 +739,9 @@ function TrainingScorecard() {
             </div>
             <div style={{ backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden' }}>
               {players.map((p, i) => {
-                const pendente = p.confirmation_status === 'pendente';
+                // Parceiro adicionado pelo nome já entra valendo (2026-12-02);
+                // o marcador pode tirá-lo antes de começar.
+                const adicionado = !!p.added_by && p.id !== group.creator_id;
                 return (
                   <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 14px', minHeight: 60, boxSizing: 'border-box', borderTop: i ? `1px solid ${theme.cardLight}` : 'none' }}>
                     <span style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.id === group.creator_id ? accent : theme.cardLight, color: p.id === group.creator_id ? '#052e16' : theme.textMain, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
@@ -709,11 +749,11 @@ function TrainingScorecard() {
                     </span>
                     <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
                       <span style={{ fontSize: 15, fontWeight: 600 }}>{p.name}</span>
-                      <span style={{ fontSize: 12, color: pendente ? theme.gold : theme.textMuted }}>
-                        {p.id === group.creator_id ? 'Marcador' : pendente ? 'Confirma depois no app' : 'Entrou pelo código'}
+                      <span style={{ fontSize: 12, color: theme.textMuted }}>
+                        {p.id === group.creator_id ? 'Marcador' : adicionado ? 'Adicionado pelo nome' : 'Entrou pelo código'}
                       </span>
                     </span>
-                    {pendente && (
+                    {adicionado && isCreator && (
                       <button
                         onClick={async () => {
                           try {
@@ -735,7 +775,7 @@ function TrainingScorecard() {
             </div>
           </section>
 
-          {/* Adicionar parceiros pelo nome (entram pendentes) */}
+          {/* Adicionar parceiros do clube pelo nome (entram já valendo) */}
           <AddPartners
             groupId={groupId}
             players={players}
@@ -758,7 +798,7 @@ function TrainingScorecard() {
           </section>
 
           <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: theme.textMuted, textAlign: 'left' }}>
-            O marcador anota as tacadas de todos. Quem foi adicionado confirma a partida depois, no próprio app, em até 48h. Só entra no ranking oficial quem confirmar.
+            O marcador anota as tacadas de todos. Quem foi adicionado pelo nome já entra no ranking do dia, sem precisar confirmar.
           </p>
 
           {isCreator ? (
@@ -937,29 +977,6 @@ function TrainingScorecard() {
             );
           })}
 
-          {/* Treino com confirmação (Onda 3): quem foi adicionado precisa confirmar no app */}
-          {players.some(p => p.confirmation_status === 'pendente') && (() => {
-            const pendentes = players.filter(p => p.confirmation_status === 'pendente');
-            const link = `${window.location.origin}/`;
-            const msg = `Confirma nossa partida de hoje no Birdify? Abra o app e toque em Confirmar: ${link}`;
-            return (
-              <section aria-label="Aguardando confirmação" style={{ backgroundColor: theme.card, border: `1px solid ${theme.gold}`, borderRadius: '16px', padding: '16px', margin: '8px 0 16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <span style={{ fontSize: '15px', fontWeight: 600, color: theme.textMain }}>Aguardando confirmação</span>
-                <span style={{ fontSize: '13px', color: theme.textMuted, lineHeight: 1.5 }}>
-                  {pendentes.map(p => p.name).join(', ')} {pendentes.length === 1 ? 'vai' : 'vão'} ver o aviso ao abrir o app e tem 48h para confirmar. Até lá, aparecem no ranking ao vivo com a etiqueta "aguardando".
-                </span>
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(msg)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ height: '48px', borderRadius: '12px', border: '1px solid #475569', color: theme.textMain, textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600 }}
-                >
-                  Mandar link no WhatsApp do grupo
-                </a>
-              </section>
-            );
-          })()}
-
           <button
             onClick={() => navigate('/training-leaderboard', { state: { groupId } })}
             style={{ width: '100%', padding: '16px', backgroundColor: theme.gold, color: '#000', fontSize: '16px', fontWeight: '900', border: 'none', borderRadius: '8px', cursor: 'pointer', marginTop: '8px' }}
@@ -976,10 +993,28 @@ function TrainingScorecard() {
   // ══════════════════════════════════════════════════
   // FASE 2: SCORECARD ATIVO + MODAL DE CONFERÊNCIA
   // ══════════════════════════════════════════════════
-  return (
-    <div style={st.page}>
-      <style>{`@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }`}</style>
+  // ── Modelo A1 (2026-12-02): mesmo visual da marcação do torneio.
+  const totalHoles = holesData.length > 0 ? holesData.length : 18;
+  const parOf = (n) => {
+    const h = holesData.find(hd => Number(hd.hole_number || hd.hole) === Number(n));
+    return h ? Number(h.par) : null;
+  };
+  const grossToPar = (userId) => {
+    let diff = 0, any = false;
+    for (let h = 1; h <= 18; h++) {
+      const s = Number(scores[`${userId}-${h}`]);
+      const par = parOf(h);
+      if (s > 0 && par) { diff += s - par; any = true; }
+    }
+    return any ? diff : null;
+  };
+  const isHoleDone = (n) => players.length > 0 && players.every(p => Number(scores[`${p.id}-${n}`]) > 0);
+  const prevHole = currentHole - 1 < 1 ? 18 : currentHole - 1;
+  const nextHole = currentHole + 1 > 18 ? 1 : currentHole + 1;
+  const isFinalStep = !isReviewMode && playedHoles.length >= 18;
 
+  return (
+    <div style={{ backgroundColor: theme.bg, minHeight: '100dvh', color: theme.textMain, textAlign: 'center' }}>
       {/* Modal de Conferência */}
       {showSummary && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(2,6,23,0.93)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
@@ -1054,130 +1089,90 @@ function TrainingScorecard() {
         </div>
       )}
 
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '10px', borderBottom: `1px solid ${theme.cardLight}` }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button style={st.btnBack} onClick={() => { flushAllPendingTimers(); navigate('/daily-training'); }} aria-label="Voltar"><LuArrowLeft size={16} /></button>
-          <div style={{ textAlign: 'left' }}>
-            <small style={{ color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '1px', fontSize: '10px' }}>TREINO DO DIA</small>
-            <div style={{ fontWeight: 'bold', color: '#fff', fontSize: '15px', marginTop: '2px' }}>{group.group_name || 'Treino'}</div>
-            {!isCreator && (
-              <small style={{ color: theme.textMuted, fontSize: '10px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <LuEye size={11} />
-                Modo Visualização
-              </small>
-            )}
-            {isCreator && (!syncStatus.online || syncStatus.pending > 0) && (
-              <div
-                title={syncStatus.online ? 'Sincronizando tacadas pendentes...' : 'Sem conexão — tacadas serão enviadas ao reconectar'}
+      <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+        <ScorecardHeader
+          title="Treino do dia"
+          subtitle={group.group_name || 'Treino'}
+          syncStatus={isCreator ? syncStatus : null}
+          note={!isCreator ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+              <LuEye size={12} aria-hidden />
+              Só o marcador anota
+            </span>
+          ) : null}
+          onBack={() => { flushAllPendingTimers(); navigate('/daily-training'); }}
+          onRanking={() => { flushAllPendingTimers(); navigate('/training-leaderboard', { state: { returnHole: currentHole, groupId } }); }}
+        />
+
+        <HoleStrip
+          total={totalHoles}
+          current={currentHole}
+          isDone={isHoleDone}
+          canOpen={(n) => playedHoles.includes(n)}
+          onSelect={goToHole}
+        />
+
+        <HoleHero hole={currentHoleData} holeNumber={currentHole} totalHoles={totalHoles} slotMap={slotMap} />
+
+        {/* Atletas */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8, padding: '0 12px 16px' }}>
+          {players.map(p => (
+            <PlayerScoreRow
+              key={p.id}
+              id={p.id}
+              name={p.name}
+              detail={p.handicap !== null && p.handicap !== undefined && p.handicap !== '' ? <span>HCP {p.handicap}</span> : null}
+              toPar={grossToPar(p.id)}
+              totalText="no total"
+              strokes={scores[`${p.id}-${currentHole}`] || (isCreator ? (currentHoleData.par || 4) : undefined)}
+              par={currentHoleData.par || 4}
+              readOnly={!isCreator}
+              onMinus={() => handleScoreChange(p.id, -1, currentHole)}
+              onPlus={() => handleScoreChange(p.id, 1, currentHole)}
+            />
+          ))}
+
+          {isCreator && (
+            <>
+              <button
+                type="button"
+                onClick={openSummary}
                 style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '6px',
-                  marginTop: '4px', padding: '3px 8px', borderRadius: '12px',
-                  fontSize: '11px', fontWeight: 'bold',
-                  backgroundColor: syncStatus.online ? 'rgba(234,179,8,0.15)' : 'rgba(239,68,68,0.15)',
-                  color: syncStatus.online ? theme.gold : theme.danger,
-                  border: `1px solid ${syncStatus.online ? theme.gold : theme.danger}55`,
+                  width: '100%', height: 52, marginTop: 8, borderRadius: 14, cursor: 'pointer',
+                  backgroundColor: 'transparent', color: theme.textMain, fontSize: 15, fontWeight: 800,
+                  border: `1.5px solid ${accent}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 }}
               >
-                <span style={{
-                  width: '6px', height: '6px', borderRadius: '50%',
-                  backgroundColor: syncStatus.online ? theme.gold : theme.danger,
-                  animation: 'pulse 1.5s infinite',
-                }} />
-                {syncStatus.online
-                  ? `Sincronizando${syncStatus.pending > 0 ? ` (${syncStatus.pending})` : ''}`
-                  : `Aguardando Conexão${syncStatus.pending > 0 ? ` (${syncStatus.pending})` : ''}`}
-              </div>
-            )}
-          </div>
+                <LuClipboardList size={18} aria-hidden />
+                Finalizar treino
+              </button>
+              {/* Escape hatch pro criador que percebeu no meio do jogo que o treino
+                  foi criado errado. Descarta tudo; não invalida ranking finalizado. */}
+              <button
+                type="button"
+                onClick={handleCancel}
+                style={{
+                  width: '100%', height: 44, backgroundColor: 'transparent', color: '#f87171',
+                  border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                }}
+              >
+                <LuTrash2 size={14} aria-hidden />
+                Excluir treino
+              </button>
+            </>
+          )}
         </div>
-        <button
-          onClick={() => { flushAllPendingTimers(); navigate('/training-leaderboard', { state: { returnHole: currentHole, groupId } }); }}
-          style={{ backgroundColor: theme.gold, color: '#000', border: 'none', padding: '8px 12px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px' }}
-        >
-          <LuTrophy size={13} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-          Ranking
-        </button>
+
+        <HoleNavBar
+          prevHole={prevHole}
+          prevDisabled={!playedHoles.includes(prevHole)}
+          onPrev={() => changeHole(-1)}
+          nextLabel={isFinalStep ? 'Conferir cartão' : `Buraco ${nextHole}`}
+          isFinal={isFinalStep}
+          onNext={() => changeHole(1)}
+        />
       </div>
-
-      {/* Navegação de buracos */}
-      <div style={st.holeNav}>
-        <button
-          style={st.navBtn}
-          onClick={() => changeHole(-1)}
-        >◀</button>
-        <div>
-          <div style={{ fontSize: '28px', fontWeight: 'bold', color: theme.gold, display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-            Buraco {currentHole}
-            <HolePhotoBadge imagePath={currentHoleData.image_path} holeNumber={currentHole} />
-          </div>
-          <div style={{ marginTop: 6, textAlign: 'center' }}>
-            <span style={{ color: theme.textMuted, fontSize: '16px' }}>PAR {currentHoleData.par}</span>
-          </div>
-          <div style={{ marginTop: 4, display: 'flex', justifyContent: 'center' }}>
-            <HoleDistanceBadge hole={currentHoleData} slotMap={slotMap} />
-          </div>
-        </div>
-        <button
-          style={st.navBtn}
-          onClick={() => changeHole(1)}
-        >▶</button>
-      </div>
-
-      {/* Cards dos atletas */}
-      <div>
-        {players.map(p => {
-          const score      = scores[`${p.id}-${currentHole}`];
-          const par        = currentHoleData.par || 4;
-          const scoreColor = getScoreColor(score, par, theme.cardLight, theme.gold, theme.danger);
-
-          return (
-            <div key={p.id} style={st.playerCard}>
-              <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: '16px', color: '#fff', fontWeight: 'bold' }}>{p.name}</div>
-              </div>
-
-              {isCreator ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                  <button style={{ ...st.scoreBtn, backgroundColor: theme.danger, color: '#fff' }} onClick={() => handleScoreChange(p.id, -1, currentHole)}>-</button>
-                  <span style={{ fontSize: '26px', fontWeight: 'bold', minWidth: '35px', textAlign: 'center', color: scoreColor }}>
-                    {score || '0'}
-                  </span>
-                  <button style={{ ...st.scoreBtn, backgroundColor: accent, color: '#fff' }} onClick={() => handleScoreChange(p.id, 1, currentHole)}>+</button>
-                </div>
-              ) : (
-                <span style={{ fontSize: '26px', fontWeight: 'bold', minWidth: '35px', textAlign: 'center', color: scoreColor }}>
-                  {score || '-'}
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {isCreator && (
-        <>
-          <button style={st.finishBtn} onClick={() => setShowSummary(true)}>
-            <LuClipboardList size={15} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-            Finalizar Treino
-          </button>
-          {/* Escape hatch pro criador que percebeu meio do jogo que o treino foi
-              criado errado (grupo trocado, sobrou alguém de fora, etc). Descarta
-              tudo. Só cancela — não invalida ranking finalizado. */}
-          <button
-            onClick={handleCancel}
-            style={{
-              width: '100%', padding: '12px', marginBottom: '20px',
-              backgroundColor: 'transparent', color: theme.danger,
-              border: `1px solid ${theme.danger}55`, borderRadius: '10px',
-              cursor: 'pointer', fontWeight: 'bold', fontSize: '14px',
-            }}
-          >
-            <LuTrash2 size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-            Excluir Treino
-          </button>
-        </>
-      )}
     </div>
   );
 }
