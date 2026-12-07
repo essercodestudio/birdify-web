@@ -4,9 +4,10 @@
 // (playedHoles) — avançar para um buraco novo continua sendo pelo botão de
 // baixo, que confere se todos foram marcados.
 import React, { useEffect, useRef } from "react";
-import { SC } from "./scoreStyle";
+import { useSC } from "./scoreStyle";
 
 export default function HoleStrip({ total = 18, current, isDone, canOpen, onSelect }) {
+  const SC = useSC();
   const ref = useRef(null);
 
   // Mantém o buraco atual visível quando muda.
@@ -44,7 +45,7 @@ export default function HoleStrip({ total = 18, current, isDone, canOpen, onSele
               cursor: open && !cur ? "pointer" : "default",
               border: `1.5px solid ${cur ? SC.accent : "transparent"}`,
               backgroundColor: cur ? "rgba(34,197,94,0.12)" : SC.card,
-              color: cur ? SC.text : open ? SC.soft : "#64748b",
+              color: cur ? SC.text : open ? SC.soft : SC.faint,
             }}
           >
             {n}

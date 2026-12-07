@@ -15,6 +15,7 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { mediaUrl } from "../services/media";
 import { logout } from "../services/session";
 import { getUser } from "../services/authStorage";
+import { useAdminMembership } from "../App";
 import {
   LuLayoutDashboard,
   LuTrophy,
@@ -23,7 +24,7 @@ import {
   LuMapPin,
   LuPencilLine,
   LuHistory,
-  LuSlidersHorizontal,
+  LuShieldCheck,
   LuMegaphone,
   LuMenu,
   LuX,
@@ -59,14 +60,12 @@ const GROUPS = [
   },
   {
     label: "Clube",
+    // "Configurações" (cores/logo) saiu em 2026-12-05: visual agora é do Super Admin.
     items: [
-      { icon: LuSlidersHorizontal, label: "Configurações", path: "/admin/clube" },
       { icon: LuMegaphone, label: "Patrocinadores", path: "/admin/patrocinadores" },
     ],
   },
 ];
-
-const SIDEBAR_BG = "#0b1222";
 
 function initials(name) {
   return (name || "")
@@ -85,6 +84,10 @@ export default function AdminNavMenu() {
   const isNarrow = useIsMobile(WIDE_BREAKPOINT);
   const [open, setOpen] = useState(false);
   const user = getUser();
+  const { isPlatformAdmin } = useAdminMembership();
+  const groups = isPlatformAdmin
+    ? [...GROUPS, { label: "Birdify", items: [{ icon: LuShieldCheck, label: "Super Admin", path: "/plataforma" }] }]
+    : GROUPS;
 
   // Tela larga: reserva o espaço do menu fixo no <body> enquanto montado.
   useEffect(() => {
@@ -126,7 +129,7 @@ export default function AdminNavMenu() {
     border: "none",
     backgroundColor: active ? theme.card : "transparent",
     boxShadow: active ? `inset 3px 0 0 ${theme.accent}` : "none",
-    color: active ? theme.textMain : "#cbd5e1",
+    color: active ? theme.textMain : theme.textSub,
     fontSize: 14,
     fontWeight: active ? 600 : 500,
     textAlign: "left",
@@ -155,10 +158,10 @@ export default function AdminNavMenu() {
     <>
       {clubBlock}
       <nav aria-label="Menu do admin" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-        {GROUPS.map((group, gi) => (
+        {groups.map((group, gi) => (
           <div key={group.label || gi} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             {group.label && (
-              <span style={{ fontSize: 11, fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 0.8, padding: "0 12px 6px" }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: theme.textMuted, textTransform: "uppercase", letterSpacing: 0.8, padding: "0 12px 6px" }}>
                 {group.label}
               </span>
             )}
@@ -193,7 +196,7 @@ export default function AdminNavMenu() {
           onClick={() => logout(navigate)}
           aria-label="Sair da conta"
           title="Sair"
-          style={{ width: 36, height: 36, borderRadius: 8, border: "none", backgroundColor: "transparent", color: theme.textMuted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+          style={{ width: 44, height: 44, borderRadius: 8, border: "none", backgroundColor: "transparent", color: theme.textMuted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
         >
           <LuLogOut size={18} />
         </button>
@@ -207,7 +210,7 @@ export default function AdminNavMenu() {
     left: 0,
     height: "100vh",
     width: ADMIN_SIDEBAR_WIDTH,
-    backgroundColor: SIDEBAR_BG,
+    backgroundColor: theme.sidebar,
     borderRight: `1px solid ${theme.card}`,
     padding: "20px 14px",
     boxSizing: "border-box",
@@ -264,7 +267,7 @@ export default function AdminNavMenu() {
         <button
           onClick={() => setOpen(false)}
           aria-label="Fechar menu"
-          style={{ position: "absolute", top: 18, right: 12, width: 36, height: 36, backgroundColor: "transparent", color: theme.textMuted, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+          style={{ position: "absolute", top: 14, right: 10, width: 44, height: 44, backgroundColor: "transparent", color: theme.textMuted, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
         >
           <LuX size={18} />
         </button>

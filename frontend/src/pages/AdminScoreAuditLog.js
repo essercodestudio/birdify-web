@@ -18,11 +18,11 @@ const TABS = [
   { id: "training",   label: "Treinos",  icon: LuFlag },
 ];
 
-const ACTION_LABEL = {
-  insert: { text: "Inseriu",  color: "#22c55e" },
-  update: { text: "Alterou",  color: "#eab308" },
-  delete: { text: "Apagou",   color: "#ef4444" },
-};
+const actionLabel = (theme) => ({
+  insert: { text: "Inseriu",  color: theme.successText },
+  update: { text: "Alterou",  color: theme.goldText },
+  delete: { text: "Apagou",   color: theme.dangerText },
+});
 
 const fmtDateTime = (raw) => {
   if (!raw) return "";
@@ -212,7 +212,7 @@ export default function AdminScoreAuditLog() {
                 </thead>
                 <tbody>
                   {audits.map((a) => {
-                    const act = ACTION_LABEL[a.action] || { text: a.action, color: theme.textMuted };
+                    const act = actionLabel(theme)[a.action] || { text: a.action, color: theme.textMuted };
                     const eventName = a.context === "tournament" ? a.tournament_name : a.training_group_name;
                     const eventFallbackId = a.tournament_id || a.training_group_id;
                     return (

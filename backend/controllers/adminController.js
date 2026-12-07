@@ -1,11 +1,7 @@
 // backend/controllers/adminController.js
 const db = require("../db");
 const ExcelJS = require("exceljs");
-
-// Validador simples de cor hex (#RGB ou #RRGGBB)
-const isHex = (s) => typeof s === "string" && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s);
-// Validador de logo_url — aceita URLs http(s) ou caminhos relativos /uploads/...
-const isSafeUrl = (s) => typeof s === "string" && (s === "" || /^(https?:\/\/|\/)/.test(s));
+const { isPlatformAdmin } = require("../middlewares/authMiddleware");
 
 // GET /api/admin/dashboard
 // Retorna KPIs consolidados do clube atual (req.club.id).
@@ -203,13 +199,17 @@ exports.getMe = async (req, res) => {
     );
     const adminOf = adminRows.map((r) => ({ id: r.id, name: r.name, domain: r.domain }));
 
+    const isPlatform = await isPlatformAdmin(req.user.id);
+
     if (req.user.role !== "ADMIN" || !clubId) {
-      return res.json({ isAdminOfCurrentClub: false, club: clubInfo, admin_of: adminOf });
+      return res.json({ isAdminOfCurrentClub: false, isPlatformAdmin: isPlatform, club: clubInfo, admin_of: adminOf });
     }
 
-    const isAdminOfCurrentClub = adminOf.some((c) => c.id === clubId);
+    // Super Admin entra no painel de qualquer clube (2026-12-05).
+    const isAdminOfCurrentClub = isPlatform || adminOf.some((c) => c.id === clubId);
     return res.json({
       isAdminOfCurrentClub,
+      isPlatformAdmin: isPlatform,
       club: clubInfo,
       admin_of: adminOf,
     });
@@ -527,60 +527,13 @@ exports.getClub = async (req, res) => {
   }
 };
 
-// PUT /api/admin/club — atualiza identidade visual do clube atual
+// PUT /api/admin/club — DESATIVADO em 2026-12-05. A identidade visual (nome,
+// cores, logo, tema) passou a ser exclusiva do Super Admin (/api/platform).
 exports.updateClub = async (req, res) => {
-  try {
-    const cid = req.club?.id;
-    if (!cid) return res.status(400).json({ error: "Clube não identificado." });
-
-    const { name, primary_color, background_color, logo_url } = req.body || {};
-
-    if (name !== undefined && (typeof name !== "string" || name.trim().length < 2 || name.length > 100)) {
-      return res.status(400).json({ error: "Nome inválido (2 a 100 caracteres)." });
-    }
-    if (primary_color !== undefined && !isHex(primary_color)) {
-      return res.status(400).json({ error: "Cor primária inválida (use formato #RRGGBB)." });
-    }
-    if (background_color !== undefined && background_color !== "" && !isHex(background_color)) {
-      return res.status(400).json({ error: "Cor de fundo inválida (use formato #RRGGBB)." });
-    }
-    if (logo_url !== undefined && !isSafeUrl(logo_url)) {
-      return res.status(400).json({ error: "URL de logo inválida." });
-    }
-
-    // Monta UPDATE dinâmico com apenas campos enviados
-    const fields = [];
-    const values = [];
-    if (name !== undefined)             { fields.push("name = ?");             values.push(name.trim()); }
-    if (primary_color !== undefined)    { fields.push("primary_color = ?");    values.push(primary_color); }
-    if (background_color !== undefined) { fields.push("background_color = ?"); values.push(background_color); }
-    if (logo_url !== undefined)         { fields.push("logo_url = ?");         values.push(logo_url); }
-
-    if (fields.length === 0) {
-      return res.status(400).json({ error: "Nenhum campo para atualizar." });
-    }
-
-    values.push(cid);
-    const [result] = await db.execute(
-      `UPDATE clubs SET ${fields.join(", ")} WHERE id = ?`,
-      values
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: "Clube não encontrado." });
-    }
-
-    // Retorna estado atualizado
-    const [rows] = await db.execute(
-      `SELECT id, name, domain, primary_color, background_color, logo_url
-         FROM clubs WHERE id = ?`,
-      [cid]
-    );
-    res.json({ message: "Clube atualizado.", club: rows[0] });
-  } catch (error) {
-    console.error("Erro ao atualizar clube:", error);
-    res.status(500).json({ error: "Erro interno no servidor." });
-  }
+  return res.status(403).json({
+    error: "A identidade visual do clube é definida pela equipe Birdify. Fale com o suporte para alterar.",
+    code: "VISUAL_MANAGED_BY_PLATFORM",
+  });
 };
 
 // GET /api/admin/onboarding — checklist do que falta configurar
@@ -589,10 +542,8 @@ exports.getOnboardingChecklist = async (req, res) => {
     const cid = req.club?.id;
     if (!cid) return res.status(400).json({ error: "Clube não identificado." });
 
-    const [[club]] = await db.query(
-      `SELECT name, primary_color, logo_url FROM clubs WHERE id = ?`,
-      [cid]
-    );
+    // Nome, cor e logo saíram do checklist em 2026-12-05: quem define a
+    // identidade visual agora é o Super Admin, não o admin do clube.
     const [[{ n: courseCount }]] = await db.query(
       `SELECT COUNT(*) AS n FROM courses WHERE club_id = ?`,
       [cid]
@@ -620,24 +571,6 @@ exports.getOnboardingChecklist = async (req, res) => {
     );
 
     const steps = [
-      {
-        id: "nome",
-        label: "Definir nome do clube",
-        done: !!(club?.name && club.name !== "Birdify Padrão"),
-        link: "/admin/clube",
-      },
-      {
-        id: "cor",
-        label: "Escolher cor da marca",
-        done: !!(club?.primary_color && club.primary_color !== "#22c55e"),
-        link: "/admin/clube",
-      },
-      {
-        id: "logo",
-        label: "Enviar logo do clube",
-        done: !!(club?.logo_url && club.logo_url.length > 0),
-        link: "/admin/clube",
-      },
       {
         id: "campo",
         label: "Cadastrar primeiro campo",

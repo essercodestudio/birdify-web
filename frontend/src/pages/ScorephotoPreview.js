@@ -3,6 +3,8 @@
 //
 // Renderiza o card visível em tamanho reduzido (scale 0.4) para caber na tela,
 // e um botão pra gerar/baixar o PNG na dimensão real (1080x1350).
+// Cores escuras FIXAS de propósito (2026-12-05): este card vira imagem pra
+// compartilhar e precisa sair igual em qualquer tema (claro/escuro/automático).
 import React, { useRef, useState } from "react";
 import ScorephotoCard, { SCOREPHOTO_WIDTH, SCOREPHOTO_HEIGHT } from "../components/ScorephotoCard";
 import { useScorephoto } from "../hooks/useScorephoto";

@@ -1,5 +1,6 @@
 // frontend/src/pages/Leaderboard.js
 import React, { useState, useEffect, useCallback } from "react";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from "../services/api";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { LuFlag } from "react-icons/lu";
@@ -7,18 +8,17 @@ import BackButton from "../components/BackButton";
 import { applyCategoryFilter, isNetCategory, getLeaderboardTabs } from "../utils/categories";
 import { mediaUrl } from "../services/media";
 
-const theme = {
-  bg:        "#0f172a",
-  card:      "#1e293b",
-  cardLight: "#334155",
-  accent:    "#22c55e",
-  gold:      "#eab308",
-  textMain:  "#f8fafc",
-  textMuted: "#94a3b8",
-  danger:    "#ef4444",
-};
+// Paleta derivada do tema do clube (escuro/claro) — 2026-12-05.
+const makeTheme = (birdTheme) => ({ ...birdTheme, gold: birdTheme.goldText,
+  bg:        birdTheme.bg,
+  card:      birdTheme.card,
+  cardLight: birdTheme.cardLight,
+  accent:    birdTheme.mode === "light" ? "#15803d" : "#22c55e",
+  textMain:  birdTheme.textMain,
+  textMuted: birdTheme.textMuted,
+});
 
-function getScoreStyle(strokes, par) {
+function getScoreStyle(theme, strokes, par) {
   if (!strokes || !par) return { color: theme.textMain, bg: theme.bg, border: theme.cardLight };
   const d = strokes - par;
   if (d <= -2) return { color: theme.gold,   bg: "rgba(234,179,8,0.15)",  border: theme.gold   };
@@ -34,6 +34,7 @@ const isNet = isNetCategory;
 // ─── LeaderboardView ─────────────────────────────────────────────────────────
 // Reusable: aceita tournamentId como prop. embedded=true oculta topBar e bg.
 export function LeaderboardView({ tournamentId, isPublic = false, onBack, embedded = false, showSponsors = true }) {
+  const theme = makeTheme(useBirdifyTheme());
   const [ranking,             setRanking]             = useState([]);
   const [tabs,                setTabs]                = useState([]);
   const [activeTab,           setActiveTab]           = useState("");
@@ -198,7 +199,7 @@ export function LeaderboardView({ tournamentId, isPublic = false, onBack, embedd
           : rows[0];
         const st  = hole ? hole.strokes : null;
         const par = hole ? hole.par     : null;
-        const { color, bg, border } = getScoreStyle(st, par);
+        const { color, bg, border } = getScoreStyle(theme, st, par);
         return (
           <div key={num} style={{ padding: "6px 2px", textAlign: "center", borderRadius: "6px", display: "flex", flexDirection: "column", alignItems: "center", backgroundColor: bg, border: `1px solid ${border}` }}>
             <div style={{ fontSize: "9px",  color: theme.textMuted, fontWeight: "bold" }}>B{num}</div>
@@ -227,7 +228,7 @@ export function LeaderboardView({ tournamentId, isPublic = false, onBack, embedd
                 href={`/campo/${courseId}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: "#e2e8f0", fontSize: "13px", fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 12px", borderRadius: 10, border: "1px solid #334155" }}
+                style={{ color: theme.textSub, fontSize: "13px", fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 12px", borderRadius: 10, border: `1px solid ${theme.cardLight}` }}
               >
                 <LuFlag size={14} /> Ver campo
               </a>
@@ -292,7 +293,7 @@ export function LeaderboardView({ tournamentId, isPublic = false, onBack, embedd
         {/* Header — em result_points, a coluna final vira PONTOS (ordenação
             inversa) e substitui "PAR". Tacadas continuam visíveis na coluna
             TOTAL pra referência (são derivadas do resultado escolhido). */}
-        <div style={{ display: "grid", gridTemplateColumns: "35px 1fr 50px 50px 60px", padding: "10px 16px", backgroundColor: theme.cardLight, color: "#e2e8f0", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", alignItems: "center", gap: "5px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "35px 1fr 50px 50px 60px", padding: "10px 16px", backgroundColor: theme.cardLight, color: theme.textSub, fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", alignItems: "center", gap: "5px" }}>
           <div>POS</div><div>JOGADOR</div>
           <div style={{ textAlign: "center" }}>HLS</div>
           <div style={{ textAlign: "center" }}>{isResultPoints ? 'TAC.' : 'TOTAL'}</div>

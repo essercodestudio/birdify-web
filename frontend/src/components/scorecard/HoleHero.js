@@ -6,13 +6,17 @@ import React, { useEffect, useState } from "react";
 import { LuMaximize2, LuX } from "react-icons/lu";
 import { mediaUrl } from "../../services/media";
 import HoleDistanceBadge from "../HoleDistanceBadge";
-import { SC } from "./scoreStyle";
+import { useSC } from "./scoreStyle";
 
 export default function HoleHero({ hole, holeNumber, totalHoles = 18, slotMap }) {
+  const SC = useSC();
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);
   const imagePath = hole?.image_path;
   const hasPhoto = !!imagePath && !broken;
+  // Sobre a foto (degradê escuro) o texto é sempre claro; sem foto segue o tema.
+  const heroText = hasPhoto ? "#f8fafc" : SC.text;
+  const heroSoft = hasPhoto ? "#cbd5e1" : SC.soft;
 
   useEffect(() => { setBroken(false); }, [imagePath]);
 
@@ -49,7 +53,7 @@ export default function HoleHero({ hole, holeNumber, totalHoles = 18, slotMap })
               aria-label={`Ampliar foto do buraco ${holeNumber}`}
               style={{
                 position: "absolute", top: 10, right: 10, width: 44, height: 44, borderRadius: 12,
-                border: "none", backgroundColor: "rgba(15,23,42,0.72)", color: SC.text, cursor: "pointer",
+                border: "none", backgroundColor: "rgba(15,23,42,0.72)", color: "#f8fafc", cursor: "pointer",
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
               }}
             >
@@ -64,12 +68,12 @@ export default function HoleHero({ hole, holeNumber, totalHoles = 18, slotMap })
           }}
         >
           <div style={{ flexShrink: 0 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: SC.soft, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: heroSoft, textTransform: "uppercase", letterSpacing: "0.08em" }}>
               Buraco
             </div>
-            <div style={{ fontSize: 42, fontWeight: 900, lineHeight: 0.95, letterSpacing: "-0.03em", color: SC.text, fontVariantNumeric: "tabular-nums" }}>
+            <div style={{ fontSize: 42, fontWeight: 900, lineHeight: 0.95, letterSpacing: "-0.03em", color: heroText, fontVariantNumeric: "tabular-nums" }}>
               {holeNumber}
-              <span style={{ fontSize: 14, fontWeight: 600, color: SC.soft, letterSpacing: 0, marginLeft: 6 }}>de {totalHoles}</span>
+              <span style={{ fontSize: 14, fontWeight: 600, color: heroSoft, letterSpacing: 0, marginLeft: 6 }}>de {totalHoles}</span>
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6, minWidth: 0 }}>

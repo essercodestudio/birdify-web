@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 const jwt = require("jsonwebtoken");
+const { isPlatformAdmin } = require("../middlewares/authMiddleware");
 
 const escapeHtml = (str) =>
   String(str)
@@ -87,6 +88,7 @@ exports.login = async (req, res) => {
         email: user.email,
         role: user.role,
         gender: user.gender,
+        is_platform_admin: await isPlatformAdmin(user.id),
       },
     });
   } catch (error) {

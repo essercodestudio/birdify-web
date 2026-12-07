@@ -4,7 +4,7 @@
 //
 // Cenário:
 //   - Clube 1 "Birdify" (é o que abre em http://localhost:3000) e Clube 2 "Clube Dois"
-//   - Logins (senha teste123): admin@teste.local (admin dos 2 clubes),
+//   - Logins (senha teste123): admin@teste.local (admin dos 2 clubes), super@teste.local (Super Admin),
 //     jogador1..8@teste.local
 //   - Clube 1: campo de 18 buracos com 4 tees e regras de tee por handicap,
 //     torneio ABERTO (daqui 7 dias, 4 inscritos, 1 grupo), torneio CONCLUÍDO
@@ -29,6 +29,8 @@ const TEES = [
 ];
 
 const ADMIN = { name: "Admin Teste", email: "admin@teste.local", gender: "M", role: "ADMIN" };
+// Super Admin da plataforma (fase 3): sem vínculo em club_admins, entra em tudo.
+const SUPER = { name: "Dono Birdify", email: "super@teste.local", gender: "M", role: "ADMIN" };
 const JOGADORES = [
   ["Jogador Um", "M", 6.4],
   ["Jogadora Dois", "F", 18.2],
@@ -85,14 +87,14 @@ function tacadas(par, hcp, buraco, seed) {
     // ---- Clubes ----
     await c.query(
       `INSERT INTO clubs (id, name, domain, primary_color, background_color) VALUES
-         (1, 'Birdify', 'birdify.local', '#22c55e', '#0f172a'),
-         (2, 'Clube Dois', 'clube2.local', '#3b82f6', '#0f172a')`
+         (1, 'Birdify', 'localhost', '#22c55e', '#0f172a'),
+         (2, 'Clube Dois', 'clube2.localhost', '#3b82f6', '#0f172a')`
     );
 
     // ---- Usuários ----
     const hash = bcrypt.hashSync(SENHA, 10);
     const ids = {};
-    for (const u of [ADMIN, ...JOGADORES]) {
+    for (const u of [ADMIN, SUPER, ...JOGADORES]) {
       const [r] = await c.execute(
         "INSERT INTO users (name, email, password_hash, gender, role) VALUES (?, ?, ?, ?, ?)",
         [u.name, u.email, hash, u.gender, u.role]
@@ -101,6 +103,7 @@ function tacadas(par, hcp, buraco, seed) {
     }
     const adminId = ids[ADMIN.email];
     await c.query("INSERT INTO club_admins (user_id, club_id) VALUES (?, 1), (?, 2)", [adminId, adminId]);
+    await c.query("INSERT INTO platform_admins (user_id) VALUES (?)", [ids[SUPER.email]]);
     const jog = JOGADORES.map((j) => ({ ...j, id: ids[j.email] }));
 
     // ---- Campos ----
@@ -237,7 +240,7 @@ function tacadas(par, hcp, buraco, seed) {
 
   await c.end();
   console.log(`OK (LOCAL, ${dbName}): 2 clubes, 9 usuários, 2 campos, 3 torneios, 1 treino, 1 circuito.`);
-  console.log(`Logins: ${ADMIN.email} (admin) e jogador1..8@teste.local, senha "${SENHA}".`);
+  console.log(`Logins: ${ADMIN.email} (admin), ${SUPER.email} (Super Admin) e jogador1..8@teste.local, senha "${SENHA}".`);
 })().catch((e) => {
   console.error(e.message);
   process.exit(1);

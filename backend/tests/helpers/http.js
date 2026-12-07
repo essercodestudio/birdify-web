@@ -14,6 +14,11 @@ const ROLES = {
   [IDS.playerB2]: "PLAYER",
 };
 
+// Usuários criados dentro de um teste (fora das fixtures) registram o role aqui.
+function setRole(userId, role) {
+  ROLES[userId] = role;
+}
+
 function tokenFor(userId) {
   return jwt.sign({ id: userId, role: ROLES[userId] }, process.env.JWT_SECRET, {
     expiresIn: "5m",
@@ -35,4 +40,4 @@ function api(host, userId) {
   };
 }
 
-module.exports = { api, tokenFor, app };
+module.exports = { api, tokenFor, setRole, app };

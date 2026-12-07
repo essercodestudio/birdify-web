@@ -574,7 +574,7 @@ export default function AdminScoreEditor() {
                                     <LuSave size={10} style={{ position: "absolute", top: -2, right: -2, color: theme.info }} />
                                   )}
                                   {flashed && !saving && (
-                                    <LuCheck size={10} style={{ position: "absolute", top: -2, right: -2, color: theme.accent }} />
+                                    <LuCheck size={10} style={{ position: "absolute", top: -2, right: -2, color: theme.accentText }} />
                                   )}
                                 </div>
                               </td>
@@ -597,7 +597,7 @@ export default function AdminScoreEditor() {
             <div style={{ padding: 12, borderTop: `1px solid ${theme.cardLight}`, fontSize: 12, color: theme.textMuted, display: "flex", flexWrap: "wrap", gap: 16 }}>
               <span>Ao sair da célula (Tab / Enter / clique fora) você confirma a mudança com um motivo.</span>
               <span>Deixar em branco apaga o score.</span>
-              {tab === "tournament" && <span style={{ color: theme.gold }}>⚠ editar torneio invalida a assinatura do grupo.</span>}
+              {tab === "tournament" && <span style={{ color: theme.goldText }}>⚠ editar torneio invalida a assinatura do grupo.</span>}
             </div>
           </div>
         )}
@@ -664,7 +664,7 @@ export default function AdminScoreEditor() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: theme.textMuted, marginTop: 4, marginBottom: 16 }}>
                 <span>{reasonText.trim().length}/255</span>
                 {tab === "tournament" && (
-                  <span style={{ color: theme.gold }}>Vai invalidar a assinatura do grupo, se houver.</span>
+                  <span style={{ color: theme.goldText }}>Vai invalidar a assinatura do grupo, se houver.</span>
                 )}
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>

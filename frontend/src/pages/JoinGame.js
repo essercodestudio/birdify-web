@@ -1,5 +1,6 @@
 // frontend/src/pages/JoinGame.js
 import React, { useState, useEffect, useContext } from 'react';
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from '../services/api';
 import { getUser } from '../services/authStorage';
 import { logout } from '../services/session'; 
@@ -30,16 +31,18 @@ function JoinGame() {
 
   const clubTheme = useContext(ThemeContext) || {};
 
-  const theme = {
-    bg: '#0f172a',
-    card: '#1e293b',
-    cardLight: '#334155',
-    accent: clubTheme.primary_color || '#22c55e', 
-    gold: '#eab308',
+  const birdTheme = useBirdifyTheme();
+
+  const theme = { ...birdTheme, gold: birdTheme.goldText,
+    bg: birdTheme.bg,
+    card: birdTheme.card,
+    cardLight: birdTheme.cardLight,
+    accent: clubTheme.primary_color || birdTheme.accent, 
+    
     blue: '#3b82f6',
-    textMain: '#f8fafc',
-    textMuted: '#94a3b8',
-    danger: '#ef4444'
+    textMain: birdTheme.textMain,
+    textMuted: birdTheme.textMuted,
+    
   };
 
   useEffect(() => {
@@ -208,13 +211,13 @@ function JoinGame() {
     form: { borderBottom: `1px solid ${theme.cardLight}`, paddingBottom: '30px', marginBottom: '30px' },
     input: { padding: '18px', width: '100%', borderRadius: '12px', border: `2px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: 'white', fontSize: '24px', textAlign: 'center', textTransform: 'uppercase', marginBottom: '20px', boxSizing: 'border-box', letterSpacing: '4px', fontWeight: 'bold', outline: 'none' },
     btnPlay: { padding: '18px', width: '100%', backgroundColor: theme.accent, color: '#000', border: 'none', borderRadius: '12px', fontSize: '18px', fontWeight: '800', cursor: 'pointer', boxShadow: `0 8px 20px -4px ${theme.accent}66` },
-    btnPortal: { padding: '14px', width: '100%', backgroundColor: 'transparent', color: theme.accent, border: `1px solid ${theme.accent}`, borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' },
+    btnPortal: { padding: '14px', width: '100%', backgroundColor: 'transparent', color: theme.accentText, border: `1px solid ${theme.accent}`, borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' },
     btnAdmin: { padding: '14px', width: '100%', backgroundColor: 'transparent', color: theme.textMuted, border: `1px solid ${theme.cardLight}`, borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' },
-    btnTraining: { padding: '14px', width: '100%', backgroundColor: 'transparent', color: theme.accent, border: `1px solid ${theme.accent}`, borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' },
+    btnTraining: { padding: '14px', width: '100%', backgroundColor: 'transparent', color: theme.accentText, border: `1px solid ${theme.accent}`, borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' },
     modalOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.95)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px', backdropFilter: 'blur(8px)' },
     modalContent: { backgroundColor: theme.card, padding: '30px', borderRadius: '24px', width: '100%', maxWidth: '420px', border: `1px solid ${theme.accent}`, boxShadow: `0 0 30px ${theme.accent}33` },
     playerRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderBottom: `1px solid ${theme.cardLight}` },
-    hcInput: { width: '90px', padding: '10px', borderRadius: '8px', border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: theme.accent, textAlign: 'center', fontSize: '18px', fontWeight: 'bold' }
+    hcInput: { width: '90px', padding: '10px', borderRadius: '8px', border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: theme.accentText, textAlign: 'center', fontSize: '18px', fontWeight: 'bold' }
   };
 
   if (!user) return null;
@@ -228,7 +231,7 @@ function JoinGame() {
           style={{ width: '180px', height: 'auto', marginBottom: '20px', objectFit: 'contain' }}
         />
         
-        <h2 style={{ margin: '0 0 5px 0', fontSize: '20px', color: theme.accent }}>
+        <h2 style={{ margin: '0 0 5px 0', fontSize: '20px', color: theme.accentText }}>
           {clubTheme.name || 'Birdify'}
         </h2>
         
@@ -265,7 +268,7 @@ function JoinGame() {
       {showModal && (
         <div style={styles.modalOverlay}>
           <div style={styles.modalContent}>
-            <h2 style={{ color: theme.accent, marginTop: 0, textAlign: 'center', fontWeight: '900' }}>HANDICAPS</h2>
+            <h2 style={{ color: theme.accentText, marginTop: 0, textAlign: 'center', fontWeight: '900' }}>HANDICAPS</h2>
             <p style={{ color: theme.textMuted, fontSize: '14px', textAlign: 'center', marginBottom: '25px' }}>
               {modality === 'doubles'
                 ? <>Insira o handicap <strong style={{color: theme.textMain}}>de cada dupla</strong> — combinado, único por dupla.</>

@@ -23,10 +23,29 @@ const requireAuth = (req, res, next) => {
 // clube do domínio atual via club_admins (porta fina). O role global não basta
 // — sem uma linha (user_id, club_id) em club_admins, um admin de outro clube
 // que aponte o token para este domínio recebe 403.
+// Super Admin da plataforma (2026-12-05): dono do Birdify. Fica numa tabela
+// própria (platform_admins), separada do role ADMIN e de club_admins.
+async function isPlatformAdmin(userId) {
+  if (!userId) return false;
+  const [rows] = await db.query(
+    "SELECT 1 FROM platform_admins WHERE user_id = ? LIMIT 1",
+    [userId]
+  );
+  return rows.length > 0;
+}
+
 const requireAdmin = (req, res, next) => {
   requireAuth(req, res, async () => {
     if (req.user.role !== "ADMIN") {
       return res.status(403).json({ message: "Acesso restrito a administradores." });
+    }
+
+    // Super Admin entra no painel de qualquer clube (decisão 2026-12-05).
+    try {
+      if (await isPlatformAdmin(req.user.id)) return next();
+    } catch (err) {
+      console.error("Erro ao validar super admin:", err);
+      return res.status(500).json({ message: "Erro interno no servidor." });
     }
 
     const clubId = req.club?.id;
@@ -67,4 +86,17 @@ const blockAdmin = (req, res, next) => {
   });
 };
 
-module.exports = { requireAuth, requireAdmin, blockAdmin };
+// requirePlatformAdmin: rotas /api/platform/* (painel do Super Admin).
+const requirePlatformAdmin = (req, res, next) => {
+  requireAuth(req, res, async () => {
+    try {
+      if (await isPlatformAdmin(req.user.id)) return next();
+      return res.status(403).json({ message: "Acesso restrito ao administrador da plataforma." });
+    } catch (err) {
+      console.error("Erro ao validar super admin:", err);
+      return res.status(500).json({ message: "Erro interno no servidor." });
+    }
+  });
+};
+
+module.exports = { requireAuth, requireAdmin, blockAdmin, requirePlatformAdmin, isPlatformAdmin };

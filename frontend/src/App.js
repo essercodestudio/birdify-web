@@ -1,6 +1,6 @@
 // frontend/src/App.js
 import React, { useState, useEffect, useContext, useCallback, createContext, Suspense, lazy } from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import api from "./services/api";
 import syncService from "./services/syncService";
 import { getToken, getUser } from "./services/authStorage";
@@ -24,7 +24,6 @@ import MyPerformance from './pages/MyPerformance';
 import CircuitManagement from './pages/CircuitManagement';
 import CircuitRankingPublic from './pages/CircuitRankingPublic';
 import AdminKPIs from './pages/AdminKPIs';
-import ClubSettings from './pages/ClubSettings';
 import AdminSponsors from './pages/AdminSponsors';
 import AdminScoreEditor from './pages/AdminScoreEditor';
 import AdminScoreAuditLog from './pages/AdminScoreAuditLog';
@@ -36,6 +35,10 @@ import PlayerRankings from './pages/PlayerRankings';
 import PlayerTournaments from './pages/PlayerTournaments';
 import TournamentDetail from './pages/TournamentDetail';
 import PlayerShell from './components/PlayerShell';
+import PlatformHome from './pages/platform/PlatformHome';
+import PlatformClub from './pages/platform/PlatformClub';
+import BlockedScreen from './pages/BlockedScreen';
+import { useBirdifyTheme } from './hooks/useBirdifyTheme';
 
 // Importação da LGPD e Recuperação de Senha
 import LGPDBanner from "./pages/LGPDBanner";
@@ -69,28 +72,28 @@ export const ThemeContext = createContext();
 // Item 6 (2026-08-28): adminOf lista os clubes em que o user tem vinculo em
 // club_admins (id/name/domain). Alimenta a tela AdminNoAccess (link direto
 // pro dominio correto do admin cross-tenant) e o RootRoute abaixo.
-const AdminMembershipContext = createContext({ loading: true, isAdmin: false, adminOf: [], refresh: () => {} });
+const AdminMembershipContext = createContext({ loading: true, isAdmin: false, isPlatformAdmin: false, adminOf: [], refresh: () => {} });
 export const useAdminMembership = () => useContext(AdminMembershipContext);
 
 function AdminMembershipProvider({ isLoggedIn, children }) {
-  const [state, setState] = useState({ loading: true, isAdmin: false, adminOf: [] });
+  const [state, setState] = useState({ loading: true, isAdmin: false, isPlatformAdmin: false, adminOf: [] });
   // Ler o token direto do storage em cada refresh (nao via prop isLoggedIn),
   // porque isLoggedIn no App.js so re-inicializa em outras abas via
   // 'storage' event — mesma aba fica stale apos login/logout. Login.js chama
   // refresh() manualmente apos setSession pra atualizar o contexto.
   const refresh = useCallback(async () => {
-    if (!getToken()) { setState({ loading: false, isAdmin: false, adminOf: [] }); return false; }
+    if (!getToken()) { setState({ loading: false, isAdmin: false, isPlatformAdmin: false, adminOf: [] }); return false; }
     setState((s) => ({ ...s, loading: true }));
     try {
       const res = await api.get("/admin/me");
       const isAdmin = !!res.data?.isAdminOfCurrentClub;
       const adminOf = Array.isArray(res.data?.admin_of) ? res.data.admin_of : [];
-      setState({ loading: false, isAdmin, adminOf });
+      setState({ loading: false, isAdmin, isPlatformAdmin: !!res.data?.isPlatformAdmin, adminOf });
       return isAdmin;
     } catch {
       // Falha de rede ou 401 (token expirado). Por seguranca, tratar como nao-admin;
       // AdminRoute vai redirecionar pro /login se o token realmente sumiu.
-      setState({ loading: false, isAdmin: false, adminOf: [] });
+      setState({ loading: false, isAdmin: false, isPlatformAdmin: false, adminOf: [] });
       return false;
     }
   }, []);
@@ -135,6 +138,28 @@ const AdminRoute = ({ children }) => {
   return children;
 };
 
+// PlatformRoute: painel do Super Admin (/plataforma). A permissão real é
+// conferida no servidor (/api/platform exige platform_admins); aqui só evita
+// mostrar a tela pra quem não é.
+const PlatformRoute = ({ children }) => {
+  const { loading, isPlatformAdmin } = useAdminMembership();
+  const token = getToken();
+  if (!token) return <Navigate to="/login" replace />;
+  if (loading) {
+    return (
+      <div style={{ backgroundColor: "#0f172a", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: 13 }}>
+        Carregando…
+      </div>
+    );
+  }
+  if (!isPlatformAdmin) return <Navigate to="/" replace />;
+  return children;
+};
+
+// Endereço do painel do dono: admin.birdify.com.br (em qualquer ambiente,
+// host começando com "admin." abre direto o Super Admin).
+export const isPlatformHost = () => /^admin\./.test(window.location.hostname);
+
 // Item 6 (2026-08-28): rota "/" decide destino conforme papel + vinculo.
 //   - sem token         → /login
 //   - PLAYER            → PlayerHome envolto em PlayerShell (bottom nav)
@@ -145,7 +170,7 @@ const AdminRoute = ({ children }) => {
 // Onda C · C.1 (2026-09-12): PlayerHome ganha PlayerShell (bottom nav).
 // AdminNoAccess NÃO recebe o shell — é tela de "não pertence aqui".
 const RootRoute = ({ hasSponsorBar }) => {
-  const { loading, isAdmin, adminOf } = useAdminMembership();
+  const { loading, isAdmin, isPlatformAdmin, adminOf } = useAdminMembership();
   const token = getToken();
   if (!token) return <Navigate to="/login" replace />;
   const user = getUser();
@@ -157,6 +182,7 @@ const RootRoute = ({ hasSponsorBar }) => {
       </div>
     );
   }
+  if (isPlatformAdmin && isPlatformHost()) return <Navigate to="/plataforma" replace />;
   if (user.role === "ADMIN") {
     if (isAdmin) return <Navigate to="/dashboard" replace />;
     // Admin sem vinculo NO CLUBE atual — mesmo que admin_of tenha outros.
@@ -202,10 +228,10 @@ function App() {
         // Identidade na aba do navegador
         document.title = data.name ? `${data.name} | Birdify` : "Birdify Golf";
 
-        if (data.logo_url) {
+        if (data.favicon_url || data.logo_url) {
           const favicon = document.getElementById("favicon");
           if (favicon) {
-            favicon.href = mediaUrl(data.logo_url);
+            favicon.href = mediaUrl(data.favicon_url || data.logo_url);
           }
         }
 
@@ -233,6 +259,13 @@ function App() {
     };
 
     fetchTheme();
+  }, []);
+
+  // Clube bloqueado no meio do uso (API respondeu 423): troca a tela.
+  useEffect(() => {
+    const onBlocked = (e) => setClubTheme((t) => ({ ...(t || {}), blocked: true, block_message: e.detail || t?.block_message }));
+    window.addEventListener("birdify:club-blocked", onBlocked);
+    return () => window.removeEventListener("birdify:club-blocked", onBlocked);
   }, []);
 
   useEffect(() => {
@@ -270,6 +303,8 @@ function App() {
     <ThemeContext.Provider value={clubTheme}>
      <AdminMembershipProvider isLoggedIn={isLoggedIn}>
       <Router>
+        <BodyTheme />
+        <ClubGate blocked={!!clubTheme?.blocked} message={clubTheme?.block_message}>
         <LGPDBanner />
 
         <div style={{ paddingBottom: showSponsorBar ? "65px" : 0 }}>
@@ -322,7 +357,10 @@ function App() {
             <Route path="/circuits" element={<AdminRoute><CircuitManagement /></AdminRoute>} />
             <Route path="/ranking/:circuitId" element={<CircuitRankingPublic />} />
             <Route path="/admin/kpis" element={<AdminRoute><AdminKPIs /></AdminRoute>} />
-            <Route path="/admin/clube" element={<AdminRoute><ClubSettings /></AdminRoute>} />
+            {/* Identidade visual saiu do admin do clube (2026-12-05): agora é do Super Admin. */}
+            <Route path="/admin/clube" element={<Navigate to="/admin/kpis" replace />} />
+            <Route path="/plataforma" element={<PlatformRoute><PlatformHome /></PlatformRoute>} />
+            <Route path="/plataforma/clube/:id" element={<PlatformRoute><PlatformClub /></PlatformRoute>} />
             {/* Reserva de tee time saiu do escopo (2026-11-24): links antigos voltam pro início. */}
             <Route path="/tee-times" element={<Navigate to="/" replace />} />
             <Route path="/my-bookings" element={<Navigate to="/" replace />} />
@@ -354,6 +392,7 @@ function App() {
         </div>
 
         {showSponsorBar && <GlobalSponsorsBar sponsors={globalSponsors} />}
+        </ClubGate>
       </Router>
      </AdminMembershipProvider>
     </ThemeContext.Provider>
@@ -361,6 +400,30 @@ function App() {
 }
 
 export default App;
+
+// Fundo da página e esquema de cores do navegador seguem o tema do clube
+// (escuro, claro ou automático) — evita "faixa" escura no tema claro.
+function BodyTheme() {
+  const theme = useBirdifyTheme();
+  useEffect(() => {
+    document.body.style.backgroundColor = theme.bg;
+    document.documentElement.style.colorScheme = theme.mode;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme.bg);
+  }, [theme.bg, theme.mode]);
+  return null;
+}
+
+// Clube bloqueado pelo Super Admin: tela de bloqueio no lugar do app.
+// Passam: /login (pra o dono entrar) e o próprio Super Admin.
+function ClubGate({ blocked, message, children }) {
+  const { pathname } = useLocation();
+  const { isPlatformAdmin } = useAdminMembership();
+  if (!blocked) return children;
+  if (isPlatformAdmin || getUser()?.is_platform_admin) return children;
+  if (pathname === "/login") return children;
+  return <BlockedScreen message={message} />;
+}
 
 function GlobalSponsorsBar({ sponsors }) {
   return (

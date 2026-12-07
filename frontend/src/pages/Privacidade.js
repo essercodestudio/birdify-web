@@ -1,9 +1,11 @@
 import React from 'react';
 import BackButton from '../components/BackButton';
+import { useBirdifyTheme } from '../hooks/useBirdifyTheme';
 
 const Privacidade = () => {
+  const theme = useBirdifyTheme();
   return (
-    <div style={{ backgroundColor: '#0f172a', minHeight: '100vh', color: '#e2e8f0' }}>
+    <div style={{ backgroundColor: theme.bg, minHeight: '100vh', color: theme.textSub }}>
     <div style={{
       padding: '20px 20px 48px',
       maxWidth: '760px',
@@ -14,7 +16,7 @@ const Privacidade = () => {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <BackButton fallback="/" />
       </div>
-      <h1 style={{ color: '#f8fafc', fontSize: 26, fontWeight: 700, letterSpacing: -0.4 }}>Política de Privacidade</h1>
+      <h1 style={{ color: theme.textMain, fontSize: 26, fontWeight: 700, letterSpacing: -0.4 }}>Política de Privacidade</h1>
       <p>A sua privacidade é fundamental para nós. Esta política explica como os seus dados são tratados no nosso sistema de gestão de golfe.</p>
       
       <h3>1. Dados Recolhidos</h3>
@@ -35,8 +37,8 @@ const Privacidade = () => {
       <h3>4. Os Seus Direitos</h3>
       <p>De acordo com a LGPD, tem o direito de aceder, corrigir ou solicitar a eliminação dos seus dados. Para qualquer questão relacionada com a sua privacidade, entre em contacto com a administração através do e-mail de suporte.</p>
       
-      <hr style={{ margin: '40px 0', border: '0', borderTop: '1px solid #334155' }} />
-      <p style={{ fontSize: '13px', color: '#94a3b8' }}>Última atualização: Março de 2026</p>
+      <hr style={{ margin: '40px 0', border: '0', borderTop: `1px solid ${theme.cardLight}` }} />
+      <p style={{ fontSize: '13px', color: theme.textMuted }}>Última atualização: Março de 2026</p>
     </div>
     </div>
   );

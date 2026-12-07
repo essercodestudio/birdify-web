@@ -20,6 +20,11 @@ if [ "$1" = "--zero" ]; then
     exit 1
   fi
   echo "Usando banco LOCAL: golf_db_dev (dados falsos)"
+  # Multi-clube no mesmo Mac: o Chrome resolve *.localhost sozinho.
+  #   http://localhost:3000          -> clube 1 (Birdify)
+  #   http://clube2.localhost:3000   -> clube 2 (domínio clube2.localhost no golf_db_dev)
+  #   http://admin.localhost:3000    -> Super Admin
+  export FRONTEND_URLS="http://localhost:3000,http://admin.localhost:3000,http://clube2.localhost:3000"
 fi
 
 for p in 3000 3001; do

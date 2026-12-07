@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import syncService from '../services/syncService';
@@ -16,14 +17,14 @@ import TeeSuggestionChip from '../components/TeeSuggestionChip';
 import AddPartners from '../components/AddPartners';
 import BackButton from '../components/BackButton';
 
-const holeBoxStyle = (strokes, par) => {
+const holeBoxStyle = (theme, strokes, par) => {
   const s = Number(strokes), p = Number(par) || 4;
-  if (!s) return { bg: 'rgba(51,65,85,0.5)', color: '#64748b', border: '#334155' };
+  if (!s) return { bg: 'rgba(51,65,85,0.5)', color: theme.textMuted, border: theme.cardLight };
   const diff = s - p;
-  if (s === 1 || diff <= -2) return { bg: 'rgba(234,179,8,0.18)',   color: '#eab308', border: '#eab308' };
-  if (diff === -1)            return { bg: 'rgba(74,222,128,0.15)',  color: '#4ade80', border: '#4ade80' };
-  if (diff === 0)             return { bg: 'rgba(203,213,225,0.07)', color: '#cbd5e1', border: '#475569' };
-  return                             { bg: 'rgba(239,68,68,0.15)',   color: '#f87171', border: '#ef4444' };
+  if (s === 1 || diff <= -2) return { bg: 'rgba(234,179,8,0.18)',   color: theme.goldText, border: theme.gold };
+  if (diff === -1)            return { bg: 'rgba(74,222,128,0.15)',  color: theme.successText, border: theme.successText };
+  if (diff === 0)             return { bg: 'rgba(203,213,225,0.07)', color: theme.textSub, border: theme.border };
+  return                             { bg: 'rgba(239,68,68,0.15)',   color: theme.dangerText, border: theme.danger };
 };
 
 function TrainingScorecard() {
@@ -93,10 +94,8 @@ function TrainingScorecard() {
   const lastLocalTouchAt   = useRef({});
 
   const accent = club?.primary_color || '#22c55e';
-  const theme  = {
-    bg: '#0f172a', card: '#1e293b', cardLight: '#334155', accent,
-    gold: '#eab308', textMain: '#f8fafc', textMuted: '#94a3b8', danger: '#ef4444',
-  };
+  const birdTheme = useBirdifyTheme();
+  const theme  = { ...birdTheme, gold: birdTheme.goldText, accent };
 
   // Redireciona se não houver groupId de forma alguma (efeito — não pode ser síncrono no render)
   useEffect(() => {
@@ -670,10 +669,10 @@ function TrainingScorecard() {
   const st = {
     page:       { padding: '15px', backgroundColor: theme.bg, minHeight: '100vh', color: theme.textMain, textAlign: 'center' },
     holeNav:    { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.card, padding: '15px', borderRadius: '10px', marginBottom: '20px', boxShadow: '0 4px 6px rgba(0,0,0,0.3)' },
-    navBtn:     { backgroundColor: theme.cardLight, color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '5px', fontSize: '20px', cursor: 'pointer' },
+    navBtn:     { backgroundColor: theme.cardLight, color: theme.textMain, border: 'none', padding: '10px 20px', borderRadius: '5px', fontSize: '20px', cursor: 'pointer' },
     playerCard: { backgroundColor: theme.card, padding: '15px', borderRadius: '10px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: `1px solid ${theme.cardLight}` },
     scoreBtn:   { width: '45px', height: '45px', borderRadius: '50%', border: 'none', fontSize: '24px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-    finishBtn:  { width: '100%', padding: '15px', backgroundColor: 'transparent', color: '#fff', fontSize: '17px', fontWeight: 'bold', border: `2px solid ${accent}`, borderRadius: '10px', cursor: 'pointer', marginTop: '30px', marginBottom: '20px' },
+    finishBtn:  { width: '100%', padding: '15px', backgroundColor: 'transparent', color: theme.textMain, fontSize: '17px', fontWeight: 'bold', border: `2px solid ${accent}`, borderRadius: '10px', cursor: 'pointer', marginTop: '30px', marginBottom: '20px' },
     btnBack:    { backgroundColor: 'transparent', color: theme.textMuted, border: 'none', padding: '8px 12px', minHeight: 44, borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' },
   };
 
@@ -815,7 +814,7 @@ function TrainingScorecard() {
           )}
 
           {isCreator ? (
-            <button onClick={handleCancel} style={{ width: '100%', height: 44, backgroundColor: 'transparent', color: '#f87171', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>
+            <button onClick={handleCancel} style={{ width: '100%', height: 44, backgroundColor: 'transparent', color: theme.dangerText, border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>
               <LuTrash2 size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
               Cancelar treino
             </button>
@@ -896,7 +895,7 @@ function TrainingScorecard() {
         {Array.from({ length: to - from + 1 }, (_, i) => from + i).map(num => {
           const hd = holesData.find(h => (h.hole_number || h.hole) === num) || { par: 4 };
           const s  = scores[`${playerId}-${num}`];
-          const { bg, color, border } = holeBoxStyle(s, hd.par);
+          const { bg, color, border } = holeBoxStyle(theme, s, hd.par);
           return (
             <div key={num} style={{ backgroundColor: bg, border: `1px solid ${border}`, borderRadius: '5px', padding: '4px 1px', textAlign: 'center' }}>
               <div style={{ fontSize: '8px',  color: theme.textMuted, fontWeight: 'bold' }}>B{num}</div>
@@ -928,13 +927,13 @@ function TrainingScorecard() {
               TREINO FINALIZADO
             </span>
           </div>
-          <h2 style={{ color: '#fff', margin: '0 0 20px', fontSize: '20px', fontWeight: '800' }}>{group.group_name}</h2>
+          <h2 style={{ color: theme.textMain, margin: '0 0 20px', fontSize: '20px', fontWeight: '800' }}>{group.group_name}</h2>
 
           {players.map(p => {
             const { gross, vsPar } = calculateTotal(p.id);
             const isOpen   = expandedPlayer === p.id;
             const isNeg    = vsPar.toString().startsWith('-');
-            const parColor = isNeg ? '#4ade80' : vsPar === 'E' ? theme.textMuted : '#f87171';
+            const parColor = isNeg ? theme.successText : vsPar === 'E' ? theme.textMuted : theme.dangerText;
 
             return (
               <div key={p.id} style={{ backgroundColor: theme.card, borderRadius: '14px', marginBottom: '12px', border: `1px solid ${theme.cardLight}`, overflow: 'hidden' }}>
@@ -947,7 +946,7 @@ function TrainingScorecard() {
                     <div style={{ fontSize: '11px', color: theme.textMuted, marginTop: '2px' }}>{isOpen ? '▲' : '▼'}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: '800', fontSize: '22px', color: '#fff' }}>{gross || '—'}</div>
+                    <div style={{ fontWeight: '800', fontSize: '22px', color: theme.textMain }}>{gross || '—'}</div>
                     <div style={{ fontSize: '12px', fontWeight: 'bold', color: parColor }}>{vsPar}</div>
                   </div>
                 </div>
@@ -960,10 +959,10 @@ function TrainingScorecard() {
                     {renderNine(p.id, 10, 18)}
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px', paddingTop: '8px', borderTop: `1px solid ${theme.cardLight}` }}>
                       {[
-                        { color: '#eab308', label: 'Eagle / HiO' },
-                        { color: '#4ade80', label: 'Birdie' },
-                        { color: '#cbd5e1', label: 'Par' },
-                        { color: '#f87171', label: 'Bogey+' },
+                        { color: theme.goldText, label: 'Eagle / HiO' },
+                        { color: theme.successText, label: 'Birdie' },
+                        { color: theme.textSub, label: 'Par' },
+                        { color: theme.dangerText, label: 'Bogey+' },
                       ].map(({ color, label }) => (
                         <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <div style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: color, flexShrink: 0 }} />
@@ -1025,12 +1024,12 @@ function TrainingScorecard() {
             {players.map(p => {
               const { gross, vsPar } = calculateTotal(p.id);
               const isNeg    = vsPar.toString().startsWith('-');
-              const parColor = isNeg ? '#4ade80' : vsPar === 'E' ? theme.textMuted : '#f87171';
+              const parColor = isNeg ? theme.successText : vsPar === 'E' ? theme.textMuted : theme.dangerText;
               return (
                 <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${theme.cardLight}`, padding: '14px 0' }}>
                   <div style={{ fontWeight: 'bold', color: theme.textMain, fontSize: '15px' }}>{p.name}</div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 'bold', fontSize: '22px', color: '#fff' }}>{gross || '—'}</div>
+                    <div style={{ fontWeight: 'bold', fontSize: '22px', color: theme.textMain }}>{gross || '—'}</div>
                     <div style={{ fontSize: '11px', color: theme.textMuted }}>tacadas</div>
                     <div style={{ fontSize: '13px', fontWeight: 'bold', color: parColor }}>{vsPar}</div>
                   </div>
@@ -1152,7 +1151,7 @@ function TrainingScorecard() {
                 type="button"
                 onClick={handleCancel}
                 style={{
-                  width: '100%', height: 44, backgroundColor: 'transparent', color: '#f87171',
+                  width: '100%', height: 44, backgroundColor: 'transparent', color: theme.dangerText,
                   border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                 }}

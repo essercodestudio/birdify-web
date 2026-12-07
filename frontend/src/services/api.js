@@ -35,6 +35,11 @@ api.interceptors.request.use(config => {
 api.interceptors.response.use(
   response => response,
   error => {
+    // Clube bloqueado pelo Super Admin no meio do uso: avisa o App, que troca
+    // a tela inteira pela mensagem de bloqueio.
+    if (error.response && error.response.status === 423 && error.response.data?.code === 'CLUB_BLOCKED') {
+      window.dispatchEvent(new CustomEvent('birdify:club-blocked', { detail: error.response.data.message }));
+    }
     if (error.response && error.response.status === 401) {
       clearSession();
       window.location.href = '/login';

@@ -4,8 +4,10 @@
 import React, { useState, useEffect } from "react";
 import { LuImage, LuX } from "react-icons/lu";
 import { mediaUrl } from "../services/media";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 
 export default function HolePhotoBadge({ imagePath, holeNumber, size = 22 }) {
+  const theme = useBirdifyTheme();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -26,8 +28,8 @@ export default function HolePhotoBadge({ imagePath, holeNumber, size = 22 }) {
         aria-label={`Ver foto do buraco ${holeNumber}`}
         style={{
           background: "rgba(56,189,248,0.15)",
-          border: "1px solid #38bdf8",
-          color: "#38bdf8",
+          border: `1px solid ${theme.info}`,
+          color: theme.info,
           borderRadius: "50%",
           width: size + 12,
           height: size + 12,
@@ -65,9 +67,9 @@ export default function HolePhotoBadge({ imagePath, holeNumber, size = 22 }) {
               position: "absolute",
               top: 16,
               right: 16,
-              background: "#1e293b",
-              border: "1px solid #334155",
-              color: "#f8fafc",
+              background: theme.card,
+              border: `1px solid ${theme.border}`,
+              color: theme.textMain,
               width: 40,
               height: 40,
               borderRadius: "50%",

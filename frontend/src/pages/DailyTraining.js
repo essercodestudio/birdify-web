@@ -1,4 +1,5 @@
 import React, { useState, useContext, useEffect, useCallback, useRef } from 'react';
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { getUser } from '../services/authStorage';
@@ -12,9 +13,10 @@ function DailyTraining() {
   const loggedUser = getUser();
 
   const accent = clubTheme?.primary_color || '#22c55e';
-  const theme  = {
-    bg: '#0f172a', card: '#1e293b', cardLight: '#334155', accent,
-    gold: '#eab308', textMain: '#f8fafc', textMuted: '#94a3b8', danger: '#ef4444',
+  const birdTheme = useBirdifyTheme();
+  const theme = { ...birdTheme, gold: birdTheme.goldText,
+    bg: birdTheme.bg, card: birdTheme.card, cardLight: birdTheme.cardLight, accent,
+     textMain: birdTheme.textMain, textMuted: birdTheme.textMuted, 
   };
 
   const [mode, setMode]                     = useState(null);
@@ -222,7 +224,7 @@ function DailyTraining() {
                   display: 'inline-block',
                   marginTop: 6,
                   marginBottom: 6,
-                  color: '#38bdf8',
+                  color: theme.info,
                   fontSize: 13,
                   textDecoration: 'none',
                   fontWeight: 600,
@@ -322,7 +324,7 @@ function DailyTraining() {
             </p>
             <button
               onClick={fetchLobbies}
-              style={{ background: 'none', border: `1px solid ${theme.accent}`, color: theme.accent, borderRadius: '8px', padding: '6px 16px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px' }}
+              style={{ background: 'none', border: `1px solid ${theme.accent}`, color: theme.accentText, borderRadius: '8px', padding: '6px 16px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px' }}
             >
               Tentar novamente
             </button>
@@ -396,7 +398,7 @@ function DailyTraining() {
                     style={{
                       width: '100%', padding: '12px', borderRadius: '8px',
                       border: `2px solid ${theme.accent}`, backgroundColor: theme.bg,
-                      color: '#fff', fontSize: '22px', textAlign: 'center',
+                      color: theme.textMain, fontSize: '22px', textAlign: 'center',
                       textTransform: 'uppercase', letterSpacing: '6px', fontWeight: '900',
                       boxSizing: 'border-box', outline: 'none', marginBottom: '8px',
                     }}

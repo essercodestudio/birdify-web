@@ -3,9 +3,10 @@
 // ou conferir o cartão no fim. Troca de buraco é sempre manual.
 import React from "react";
 import { LuChevronLeft, LuChevronRight, LuClipboardList } from "react-icons/lu";
-import { SC } from "./scoreStyle";
+import { useSC } from "./scoreStyle";
 
 export default function HoleNavBar({ prevHole, prevDisabled, onPrev, nextLabel, isFinal, onNext }) {
+  const SC = useSC();
   return (
     <div
       style={{
@@ -21,7 +22,7 @@ export default function HoleNavBar({ prevHole, prevDisabled, onPrev, nextLabel, 
         aria-label={prevDisabled ? "Sem buraco anterior" : `Voltar para o buraco ${prevHole}`}
         style={{
           flex: 1, height: 54, borderRadius: 14, border: "none", backgroundColor: SC.card,
-          color: prevDisabled ? "#64748b" : SC.soft, fontWeight: 800, fontSize: 15,
+          color: prevDisabled ? SC.faint : SC.soft, fontWeight: 800, fontSize: 15,
           cursor: prevDisabled ? "default" : "pointer",
           display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
         }}

@@ -23,6 +23,13 @@ CREATE TABLE IF NOT EXISTS clubs (
   background_color  VARCHAR(7)   DEFAULT NULL,
   logo_url          VARCHAR(500) DEFAULT NULL,
   created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  -- migration 2026_12_05_platform_super_admin (Super Admin)
+  status            ENUM('ativo','bloqueado') NOT NULL DEFAULT 'ativo',
+  block_message     VARCHAR(500) NULL,
+  theme_mode        ENUM('dark','light','auto') NOT NULL DEFAULT 'dark',
+  secondary_color   VARCHAR(7)   NULL,
+  favicon_url       VARCHAR(500) NULL,
+  updated_at        TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uk_clubs_domain (domain)
 );
 
@@ -659,3 +666,53 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- Total: 25 tabelas (17 antigas + 2 tee times + 2 handicap + 5 circuits/sponsors + 2 tee rules/tees)
 -- Legado não incluído: training_tables, training_kicks (não usadas no código atual)
 -- =====================================================================
+
+
+-- ─── Super Admin da plataforma (migration 2026_12_05_platform_super_admin) ─
+-- Quem acessa /api/platform. Separado do role ADMIN e de club_admins.
+CREATE TABLE IF NOT EXISTS platform_admins (
+  user_id    INT NOT NULL PRIMARY KEY,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_padmin_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Assinatura do clube (1 linha por clube; controle manual, sem gateway ainda).
+CREATE TABLE IF NOT EXISTS club_billing (
+  club_id        INT NOT NULL PRIMARY KEY,
+  plan_name      VARCHAR(80)   NULL,
+  monthly_price  DECIMAL(10,2) NULL,
+  contracted_at  DATE          NULL,
+  next_due_date  DATE          NULL,
+  payment_status ENUM('em_dia','pendente','atrasado','isento') NOT NULL DEFAULT 'em_dia',
+  gateway        VARCHAR(30)   NULL,
+  gateway_ref    VARCHAR(120)  NULL,
+  notes          VARCHAR(1000) NULL,
+  updated_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_billing_club FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+);
+
+-- Histórico de pagamentos do clube (lançados à mão pelo Super Admin).
+CREATE TABLE IF NOT EXISTS club_payments (
+  id              INT AUTO_INCREMENT PRIMARY KEY,
+  club_id         INT NOT NULL,
+  reference_month CHAR(7)       NOT NULL,
+  amount          DECIMAL(10,2) NOT NULL,
+  paid_at         DATE          NOT NULL,
+  method          VARCHAR(40)   NULL,
+  notes           VARCHAR(500)  NULL,
+  created_by      INT           NULL,
+  created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_payments_club (club_id, paid_at),
+  CONSTRAINT fk_payments_club FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+);
+
+-- Tudo que o Super Admin altera.
+CREATE TABLE IF NOT EXISTS platform_audit_log (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT          NOT NULL,
+  club_id    INT          NULL,
+  action     VARCHAR(60)  NOT NULL,
+  details    JSON         NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_paudit_club (club_id, created_at)
+);

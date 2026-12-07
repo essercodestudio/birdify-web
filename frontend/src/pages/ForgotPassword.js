@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from '../services/api';
 import { useNavigate } from 'react-router-dom';
 
@@ -8,7 +9,9 @@ function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const theme = { bg: '#0f172a', card: '#1e293b', accent: '#22c55e', text: '#f8fafc', textMuted: '#94a3b8' };
+  const birdTheme = useBirdifyTheme();
+
+  const theme = { ...birdTheme, bg: birdTheme.bg, card: birdTheme.card, accent: birdTheme.mode === "light" ? "#15803d" : "#22c55e", text: birdTheme.textMain, textMuted: birdTheme.textMuted };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -33,7 +36,7 @@ function ForgotPassword() {
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           <input 
             type="email" placeholder="Seu e-mail de cadastro" value={email} onChange={(e) => setEmail(e.target.value)} required
-            style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: '#334155', color: '#fff' }}
+            style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: theme.cardLight, color: theme.textMain }}
           />
           <button type="submit" disabled={loading} style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: theme.accent, color: '#000', fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer' }}>
             {loading ? 'Enviando...' : 'Enviar Link'}
@@ -42,7 +45,7 @@ function ForgotPassword() {
 
         {message && <p style={{ marginTop: '15px', fontSize: '14px', color: theme.text }}>{message}</p>}
 
-        <button onClick={() => navigate('/login')} style={{ marginTop: '20px', background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', textDecoration: 'underline', minHeight: 44, padding: '0 8px' }}>
+        <button onClick={() => navigate('/login')} style={{ marginTop: '20px', background: 'none', border: 'none', color: theme.textSub, cursor: 'pointer', textDecoration: 'underline', minHeight: 44, padding: '0 8px' }}>
           Voltar para o Login
         </button>
       </div>

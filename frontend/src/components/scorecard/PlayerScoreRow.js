@@ -7,22 +7,24 @@
 import React from "react";
 import { LuUsers } from "react-icons/lu";
 import {
-  SC, SCORE_BOX, scoreKind, scoreLabel, formatToPar, toParPillStyle, initials, avatarStyle,
+  useSC, scoreBox, scoreKind, scoreLabel, formatToPar, toParPillStyle, initials, avatarStyle,
 } from "./scoreStyle";
 
-const stepBtn = {
+const stepBtnStyle = (SC) => ({
   width: 46, height: 54, borderRadius: 12, backgroundColor: SC.bg, border: `1px solid ${SC.line}`,
   color: SC.soft, fontSize: 24, fontWeight: 700, cursor: "pointer", padding: 0,
   display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation",
-};
+});
 
 export default function PlayerScoreRow({
   id, name, isDupla, detail, toPar, totalText, strokes, par, onMinus, onPlus, readOnly, children,
 }) {
+  const SC = useSC();
+  const stepBtn = stepBtnStyle(SC);
   const kind = scoreKind(strokes, par);
-  const box = SCORE_BOX[kind];
+  const box = scoreBox(SC, kind);
   const showButtons = !readOnly && !children;
-  const pill = toPar === null || toPar === undefined ? null : toParPillStyle(toPar);
+  const pill = toPar === null || toPar === undefined ? null : toParPillStyle(SC, toPar);
 
   return (
     <div
@@ -36,7 +38,7 @@ export default function PlayerScoreRow({
           aria-hidden
           style={{
             width: 40, height: 40, borderRadius: "50%", flexShrink: 0, fontSize: 14, fontWeight: 800,
-            display: "flex", alignItems: "center", justifyContent: "center", ...avatarStyle(id),
+            display: "flex", alignItems: "center", justifyContent: "center", ...avatarStyle(id, SC.mode),
           }}
         >
           {isDupla ? <LuUsers size={18} /> : initials(name)}

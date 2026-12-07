@@ -10,7 +10,7 @@ export default function NotFound() {
 
   return (
     <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 20, textAlign: "center" }}>
-      <div style={{ fontSize: 64, fontWeight: 800, color: theme.accent }}>404</div>
+      <div style={{ fontSize: 64, fontWeight: 800, color: theme.accentText }}>404</div>
       <h1 style={{ fontSize: 22, margin: 0 }}>Página não encontrada</h1>
       <p style={{ color: theme.textMuted, maxWidth: 420 }}>
         O endereço que você acessou não existe ou foi movido.

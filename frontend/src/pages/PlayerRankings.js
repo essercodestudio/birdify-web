@@ -76,7 +76,7 @@ export default function PlayerRankings() {
                   {meta || c.description || "Ranking por etapas"}
                 </span>
               </span>
-              <LuChevronRight size={18} color="#64748b" aria-hidden />
+              <LuChevronRight size={18} color={theme.textMuted} aria-hidden />
             </button>
           );
         })}
@@ -103,7 +103,7 @@ export default function PlayerRankings() {
               <span style={{ fontSize: 15, fontWeight: 600 }}>Ranking de hoje</span>
               <span style={{ fontSize: 12, color: theme.textMuted }}>Ao vivo · toque no nome para ver os buracos</span>
             </span>
-            <LuChevronRight size={18} color="#64748b" aria-hidden />
+            <LuChevronRight size={18} color={theme.textMuted} aria-hidden />
           </button>
         </section>
 

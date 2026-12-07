@@ -5,9 +5,11 @@
 import React from "react";
 import { LuChevronLeft } from "react-icons/lu";
 import { useGoBack } from "../utils/useGoBack";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 
 export default function BackButton({ fallback = "/", label = "Voltar", onClick, style }) {
   const goBack = useGoBack(fallback);
+  const theme = useBirdifyTheme();
   return (
     <button
       type="button"
@@ -16,7 +18,8 @@ export default function BackButton({ fallback = "/", label = "Voltar", onClick, 
       title={label}
       style={{
         width: 44, height: 44, borderRadius: 22, border: "none", flexShrink: 0,
-        backgroundColor: "#1e293b", color: "#f8fafc", cursor: "pointer",
+        backgroundColor: theme.card, color: theme.textMain,
+        boxShadow: theme.mode === "light" ? theme.shadow.sm : "none", cursor: "pointer",
         display: "inline-flex", alignItems: "center", justifyContent: "center",
         ...style,
       }}

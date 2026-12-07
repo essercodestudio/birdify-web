@@ -8,7 +8,7 @@ import logoImg from "../assets/logo_birdify.png";
 import { mediaUrl } from "../services/media";
 
 // 2. Importando a Memória Global do Camaleão
-import { ThemeContext, useAdminMembership } from "../App";
+import { ThemeContext, useAdminMembership, isPlatformHost } from "../App";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -51,7 +51,9 @@ function Login() {
       // AdminRoute nao caírem em cache stale (isLoggedIn no App.js so
       // muda em outras abas via storage event).
       const isAdminHere = await refreshAdminMembership();
-      navigate(isAdminHere ? "/dashboard" : "/");
+      // Super Admin entrando por admin.birdify.com.br vai direto pro painel da plataforma.
+      if (user?.is_platform_admin && isPlatformHost()) navigate("/plataforma");
+      else navigate(isAdminHere ? "/dashboard" : "/");
     } catch (err) {
       setError(
         err.response

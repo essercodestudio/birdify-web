@@ -9,7 +9,7 @@
 // theme.accent = cor primária do clube (fallback verde #22c55e)
 // theme.bg     = cor de fundo do clube (fallback #0f172a)
 // theme.accentContrast = cor do texto ideal sobre theme.accent (branco ou preto)
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { ThemeContext } from "../App";
 
 // ── Design tokens (aprovados na auditoria de identidade visual) ──────────────
@@ -41,24 +41,53 @@ const SHADOW = {
 
 const FONT = "'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif";
 
-// Paleta base — todas as telas usam esse conjunto.
-const BASE = {
-  bg:         "#0f172a",
-  card:       "#1e293b",
-  cardLight:  "#334155",
-  border:     "#334155",
-  accent:     "#22c55e",
-  gold:       "#eab308",
-  info:       "#38bdf8",
-  danger:     "#ef4444",
-  textMain:   "#f8fafc",
-  textMuted:  "#94a3b8",
-  whatsapp:   "#25D366",
-  // Cores especificamente auxiliares que NÃO são o "accent" — não substituídas.
-  chartAreaFrom: "rgba(34,197,94,0.4)",
-  chartAreaTo:   "rgba(34,197,94,0)",
+// Paletas. Escura é o padrão histórico; clara foi pedida em 2026-12-05 (o
+// Super Admin escolhe por clube: escuro, claro ou automático = segue o celular).
+// Tokens semânticos (textSub, successText, dangerText, goldText, surfaceDeep)
+// existem pra NENHUMA tela precisar escrever cor fixa: cada um tem a versão
+// certa pra cada fundo, sempre com contraste >= 4.5.
+const DARK = {
+  mode:        "dark",
+  bg:          "#0f172a",
+  card:        "#1e293b",
+  cardLight:   "#334155",
+  border:      "#334155",
+  surfaceDeep: "#0f172a",   // fundo "afundado" (grade de buracos, inputs)
+  accent:      "#22c55e",
+  gold:        "#eab308",
+  info:        "#38bdf8",
+  danger:      "#ef4444",
+  textMain:    "#f8fafc",
+  textSub:     "#cbd5e1",   // texto secundário forte
+  textMuted:   "#94a3b8",
+  successText: "#4ade80",   // birdie / saldo negativo
+  dangerText:  "#f87171",   // bogey / erro em texto
+  goldText:    "#eab308",   // eagle / HiO
+  onDark:      "#f8fafc",
+  whatsapp:    "#25D366",
+  sidebar:     "#0b1222",
 };
-
+const LIGHT = {
+  mode:        "light",
+  bg:          "#f1f5f9",
+  card:        "#ffffff",
+  cardLight:   "#e2e8f0",
+  border:      "#cbd5e1",
+  surfaceDeep: "#f8fafc",
+  accent:      "#16a34a",
+  gold:        "#ca8a04",
+  info:        "#0284c7",
+  danger:      "#dc2626",
+  textMain:    "#0f172a",
+  textSub:     "#334155",
+  textMuted:   "#475569",
+  successText: "#15803d",
+  dangerText:  "#b91c1c",
+  goldText:    "#a16207",
+  onDark:      "#f8fafc",
+  whatsapp:    "#25D366",
+  sidebar:     "#ffffff",
+};
 // Escolhe a cor do texto sobre um fundo na cor do clube (botão preenchido).
 // Usa a razão de contraste WCAG: compara texto quase-preto e branco e fica com
 // o que lê melhor. (A versão antiga usava "brilho percebido" e errava no verde
@@ -88,26 +117,75 @@ function accentAlpha(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// Escurece/clareia a cor do clube até ela ler bem como TEXTO sobre o fundo.
+function mix(hex, target, t) {
+  let h = hex.replace("#", "");
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  const a = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const b = target === "black" ? [0, 0, 0] : [255, 255, 255];
+  const r = a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  return "#" + r.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+export function readableOn(hex, bgHex) {
+  if (!hex || !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(hex)) return hex;
+  const bgL = relLum(bgHex);
+  const toward = bgL > 0.5 ? "black" : "white";
+  let c = hex;
+  for (let i = 1; i <= 10 && ratio(relLum(c), bgL) < 4.5; i++) c = mix(hex, toward, i * 0.08);
+  return c;
+}
+
+// "auto" segue o tema do aparelho e reage se a pessoa trocar com o app aberto.
+function useSystemDark() {
+  const q = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const [dark, setDark] = useState(q ? q.matches : true);
+  useEffect(() => {
+    if (!q) return undefined;
+    const on = (e) => setDark(e.matches);
+    q.addEventListener ? q.addEventListener("change", on) : q.addListener(on);
+    return () => (q.removeEventListener ? q.removeEventListener("change", on) : q.removeListener(on));
+  }, [q]);
+  return dark;
+}
+
+export function resolveMode(themeMode, systemDark) {
+  if (themeMode === "light") return "light";
+  if (themeMode === "auto") return systemDark ? "dark" : "light";
+  return "dark";
+}
+
+export function buildTheme(club, mode) {
+  const pal = mode === "light" ? LIGHT : DARK;
+  const accent = club?.primary_color || pal.accent;
+  // Cor de fundo personalizada só vale no tema escuro (é um tom escuro da marca).
+  const bg = mode === "dark" && club?.background_color ? club.background_color : pal.bg;
+  return {
+    ...pal,
+    font: FONT,
+    text: TEXT,
+    space: SPACE,
+    radius: RADIUS,
+    shadow: mode === "light"
+      ? { sm: "0 1px 3px rgba(15, 23, 42, 0.08)", lg: "0 12px 32px rgba(15, 23, 42, 0.18)" }
+      : SHADOW,
+    accent,
+    bg,
+    accentText: readableOn(accent, pal.card),
+    accentContrast: pickContrast(accent),
+    accentSoft: accentAlpha(accent, 0.15),
+    accentSofter: accentAlpha(accent, 0.08),
+    chartAreaFrom: accentAlpha(accent, 0.4),
+    chartAreaTo: accentAlpha(accent, 0),
+  };
+}
+
 export function useBirdifyTheme() {
   const club = useContext(ThemeContext);
-
-  return useMemo(() => {
-    const accent = club?.primary_color || BASE.accent;
-    const bg = club?.background_color || BASE.bg;
-    return {
-      ...BASE,
-      font: FONT,
-      text: TEXT,
-      space: SPACE,
-      radius: RADIUS,
-      shadow: SHADOW,
-      accent,
-      bg,
-      accentContrast: pickContrast(accent),
-      accentSoft: accentAlpha(accent, 0.15),
-      accentSofter: accentAlpha(accent, 0.08),
-      chartAreaFrom: accentAlpha(accent, 0.4),
-      chartAreaTo: accentAlpha(accent, 0),
-    };
-  }, [club?.primary_color, club?.background_color]);
+  const systemDark = useSystemDark();
+  const mode = resolveMode(club?.theme_mode, systemDark);
+  return useMemo(
+    () => buildTheme(club, mode),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [club?.primary_color, club?.background_color, mode]
+  );
 }

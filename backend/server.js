@@ -15,7 +15,8 @@ const db = require("./db");
 const rateLimit = require("express-rate-limit");
 const { initCronJobs } = require("./services/cronService");
 const socketService = require("./services/socketService");
-const { requireAdmin, requireAuth } = require("./middlewares/authMiddleware");
+const jwt = require("jsonwebtoken");
+const { requireAdmin, requireAuth, requirePlatformAdmin, isPlatformAdmin } = require("./middlewares/authMiddleware");
 
 const authRoutes = require("./routes/authRoutes");
 const tournamentRoutes = require("./routes/tournamentRoutes");
@@ -31,6 +32,7 @@ const adminRoutes = require("./routes/adminRoutes");
 const userRoutes = require("./routes/userRoutes");
 const playerRoutes = require("./routes/playerRoutes");
 const tournamentDuplaRoutes = require("./routes/tournamentDuplaRoutes");
+const platformRoutes = require("./routes/platformRoutes");
 const { saveMyPhoto } = require("./controllers/userController");
 
 const app = express();
@@ -209,6 +211,29 @@ app.use(async (req, res, next) => {
   }
 });
 
+// Clube bloqueado pelo Super Admin (2026-12-05): o sistema segue rodando,
+// mas ninguém do clube usa — toda API responde 423 com a mensagem definida.
+// Passam: tema (o front precisa da mensagem), login, painel da plataforma e
+// o próprio Super Admin (pra dar suporte mesmo com o clube travado).
+const BLOCK_ALLOW = ["/api/theme", "/api/auth", "/api/platform", "/api/admin/me"];
+const DEFAULT_BLOCK_MESSAGE = "O acesso a este clube está temporariamente suspenso. Fale com a administração do clube.";
+app.use(async (req, res, next) => {
+  if (req.club?.status !== "bloqueado") return next();
+  if (!req.path.startsWith("/api/")) return next();
+  if (BLOCK_ALLOW.some((p) => req.path === p || req.path.startsWith(p + "/"))) return next();
+  const auth = req.headers.authorization || "";
+  if (auth.startsWith("Bearer ")) {
+    try {
+      const decoded = jwt.verify(auth.slice(7), process.env.JWT_SECRET);
+      if (await isPlatformAdmin(decoded.id)) return next();
+    } catch (_) { /* token inválido: trata como bloqueado */ }
+  }
+  return res.status(423).json({
+    code: "CLUB_BLOCKED",
+    message: req.club.block_message || DEFAULT_BLOCK_MESSAGE,
+  });
+});
+
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/register", registerLimiter);
 app.use("/api/auth", authRoutes);
@@ -225,6 +250,18 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/players", playerRoutes);
 app.use("/api/tournament-duplas", tournamentDuplaRoutes);
+app.use("/api/platform", platformRoutes);
+
+// Upload de imagem do Super Admin (logo/favicon de qualquer clube).
+app.post(
+  "/api/platform/upload",
+  requirePlatformAdmin,
+  sponsorUpload.single("logo"),
+  (req, res) => {
+    if (!req.file) return res.status(400).json({ error: "Nenhum arquivo enviado." });
+    res.json({ url: `/uploads/sponsors/${req.file.filename}` });
+  }
+);
 
 // Upload da foto de perfil — requireAuth (qualquer usuário logado, só a própria foto)
 app.post(
@@ -250,7 +287,15 @@ app.get("/api/theme", (req, res) => {
     name: req.club.name,
     domain: req.club.domain,
     primary_color: req.club.primary_color,
+    secondary_color: req.club.secondary_color || null,
+    background_color: req.club.background_color || null,
+    theme_mode: req.club.theme_mode || "dark",
     logo_url: req.club.logo_url,
+    favicon_url: req.club.favicon_url || null,
+    blocked: req.club.status === "bloqueado",
+    block_message: req.club.status === "bloqueado"
+      ? (req.club.block_message || DEFAULT_BLOCK_MESSAGE)
+      : null,
   });
 });
 

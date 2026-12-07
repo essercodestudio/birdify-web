@@ -149,7 +149,7 @@ export default function AdminTrainings() {
         {alertas.length > 0 && (
           <section aria-label="Precisa da sua atenção" style={{ backgroundColor: theme.card, border: "1px solid #fbbf24", borderRadius: 14, padding: 18, marginBottom: 20, display: "flex", flexDirection: "column", gap: 4 }}>
             <h2 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 600, color: theme.textMain, display: "flex", alignItems: "center", gap: 8 }}>
-              <LuTriangleAlert size={18} color="#fbbf24" aria-hidden /> Precisa da sua atenção
+              <LuTriangleAlert size={18} color={theme.goldText} aria-hidden /> Precisa da sua atenção
             </h2>
             {alertas.map((a, i) => {
               const recusou = a.motivo === "recusou";
@@ -167,7 +167,7 @@ export default function AdminTrainings() {
                   <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <button
                       onClick={() => resolver(a, recusou ? "validar" : "remover")}
-                      style={{ height: 36, padding: "0 12px", borderRadius: 8, border: "1px solid #475569", backgroundColor: "transparent", color: theme.textMain, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+                      style={{ height: 36, padding: "0 12px", borderRadius: 8, border: `1px solid ${theme.border}`, backgroundColor: "transparent", color: theme.textMain, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
                     >
                       {recusou ? "Manter na partida" : "Descartar"}
                     </button>
@@ -246,7 +246,7 @@ export default function AdminTrainings() {
                     </span>
                   )}
                   {day.confirmations?.recusados > 0 && (
-                    <span style={styles.statusChip("rgba(248,113,113,0.15)", "#f87171")}>
+                    <span style={styles.statusChip("rgba(248,113,113,0.15)", theme.dangerText)}>
                       {day.confirmations.recusados} disse(ram) que não jogou
                     </span>
                   )}

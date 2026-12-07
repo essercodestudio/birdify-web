@@ -222,7 +222,7 @@ function AdminKPIs() {
                 <LuRocket size={16} color={theme.accent} />
                 Configuração do clube ({onboarding.progress.completed}/{onboarding.progress.total})
               </h3>
-              <div style={{ color: theme.accent, fontSize: 22, fontWeight: 800 }}>
+              <div style={{ color: theme.accentText, fontSize: 22, fontWeight: 800 }}>
                 {onboarding.progress.percent}%
               </div>
             </div>
@@ -354,7 +354,7 @@ function AdminKPIs() {
                     }}>{idx + 1}</span>
                     <span style={{ fontWeight: 600 }}>{p.name}</span>
                   </div>
-                  <span style={{ color: theme.accent, fontWeight: 700 }}>
+                  <span style={{ color: theme.accentText, fontWeight: 700 }}>
                     {p.partidas} partidas
                   </span>
                 </div>
@@ -383,7 +383,7 @@ function AdminKPIs() {
                   {dif.map((h) => (
                     <tr key={h.hole} style={{ borderTop: `1px solid ${theme.border}` }}>
                       <td style={{ padding: '10px 12px', fontWeight: 700 }}>#{h.hole}</td>
-                      <td style={{ padding: '10px 12px', color: '#f87171', fontWeight: 700 }}>{h.media_tacadas}</td>
+                      <td style={{ padding: '10px 12px', color: theme.dangerText, fontWeight: 700 }}>{h.media_tacadas}</td>
                       <td style={{ padding: '10px 12px', color: theme.textMuted }}>{h.amostras}</td>
                     </tr>
                   ))}

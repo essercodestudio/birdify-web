@@ -23,19 +23,21 @@ const PERIODS = [
 const num = (n) => (n == null ? "–" : String(n).replace(".", ","));
 const signed = (n) => (n == null ? "–" : n === 0 ? "E" : (n > 0 ? "+" : "") + String(n).replace(".", ","));
 const dataCurta = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: TZ }) : "");
-const corSaldo = (n) => (n == null ? "#94a3b8" : n < 0 ? "#4ade80" : n > 0 ? "#f87171" : "#cbd5e1");
+const corSaldoT = (theme) => (n) => (n == null ? theme.textMuted : n < 0 ? theme.successText : n > 0 ? theme.dangerText : theme.textSub);
 
-const RESULTADOS = [
-  { key: "eagle_plus", label: "Eagle+", color: "#eab308" },
-  { key: "birdie", label: "Birdie", color: "#4ade80" },
-  { key: "par", label: "Par", color: "#cbd5e1" },
-  { key: "bogey", label: "Bogey", color: "#f87171" },
-  { key: "double_plus", label: "Duplo+", color: "#f87171", bar: "#991b1b" },
+const resultadosT = (theme) => [
+  { key: "eagle_plus", label: "Eagle+", color: theme.goldText, bar: "#eab308" },
+  { key: "birdie", label: "Birdie", color: theme.successText },
+  { key: "par", label: "Par", color: theme.textSub },
+  { key: "bogey", label: "Bogey", color: theme.dangerText },
+  { key: "double_plus", label: "Duplo+", color: theme.dangerText, bar: "#991b1b" },
 ];
 
 export default function MyPerformance() {
   const navigate = useNavigate();
   const theme = useBirdifyTheme();
+  const corSaldo = corSaldoT(theme);
+  const RESULTADOS = resultadosT(theme);
 
   const [period, setPeriod] = useState("last20");
   const [data, setData] = useState(null);
@@ -110,7 +112,7 @@ export default function MyPerformance() {
               <span style={muted}>saldo vs par por rodada</span>
             </div>
             <div role="img" aria-label={`Saldo das últimas ${trend.length} rodadas: ${trend.map((r) => signed(r.to_par)).join(", ")}`} style={{ height: 140, display: "flex", gap: 6, justifyContent: "center", position: "relative", borderTop: `1px dashed ${theme.border}`, borderBottom: `1px dashed ${theme.border}` }}>
-              <span style={{ position: "absolute", left: 0, right: 0, top: "50%", borderTop: "1px solid #475569" }} />
+              <span style={{ position: "absolute", left: 0, right: 0, top: "50%", borderTop: `1px solid ${theme.border}` }} />
               {trend.map((r, i) => {
                 const h = Math.max(4, Math.round((Math.abs(r.to_par) / maxAbs) * 64));
                 return (
@@ -124,7 +126,7 @@ export default function MyPerformance() {
               <span>{dataCurta(trend[0].played_at)}</span><span>barra para cima = acima do par</span><span>{dataCurta(trend[trend.length - 1].played_at)}</span>
             </div>
             {data.trend.delta_last5 != null && (
-              <span style={{ fontSize: 13, color: "#cbd5e1" }}>
+              <span style={{ fontSize: 13, color: theme.textSub }}>
                 Nas últimas 5 rodadas você ficou em média{" "}
                 <strong style={{ color: corSaldo(data.trend.delta_last5) }}>
                   {data.trend.delta_last5 === 0 ? "igual" : `${num(Math.abs(data.trend.delta_last5))} tacada${Math.abs(data.trend.delta_last5) === 1 ? "" : "s"} ${data.trend.delta_last5 < 0 ? "melhor" : "pior"}`}
@@ -159,15 +161,15 @@ export default function MyPerformance() {
           <h2 style={h2}>Média acima do par</h2>
           {(data.by_par || []).map((b) => (
             <div key={b.par} style={{ display: "grid", gridTemplateColumns: "52px 1fr 48px", gap: 10, alignItems: "center" }}>
-              <span style={{ fontSize: 13, color: "#cbd5e1" }}>Par {b.par}</span>
+              <span style={{ fontSize: 13, color: theme.textSub }}>Par {b.par}</span>
               <span style={{ height: 10, borderRadius: 5, backgroundColor: theme.border, overflow: "hidden" }}>
-                {b.holes_count > 0 && <span style={{ display: "block", height: 10, borderRadius: 5, width: `${Math.min(100, Math.max(6, Math.abs(b.avg_diff) * 120))}%`, backgroundColor: b.avg_diff > 0 ? "#ef4444" : "#4ade80" }} />}
+                {b.holes_count > 0 && <span style={{ display: "block", height: 10, borderRadius: 5, width: `${Math.min(100, Math.max(6, Math.abs(b.avg_diff) * 120))}%`, backgroundColor: b.avg_diff > 0 ? "#ef4444" : theme.successText }} />}
               </span>
               <span style={{ fontSize: 13, fontWeight: 700, textAlign: "right" }}>{b.holes_count ? signed(Number(b.avg_diff.toFixed(1))) : "–"}</span>
             </div>
           ))}
           {data.insight && (
-            <span style={{ fontSize: 13, color: "#cbd5e1", backgroundColor: theme.bg, borderRadius: 10, padding: "10px 12px", lineHeight: 1.5 }}>{data.insight.message}</span>
+            <span style={{ fontSize: 13, color: theme.textSub, backgroundColor: theme.bg, borderRadius: 10, padding: "10px 12px", lineHeight: 1.5 }}>{data.insight.message}</span>
           )}
         </section>
 
@@ -196,8 +198,8 @@ export default function MyPerformance() {
           <section aria-label="Seus buracos" style={{ ...card, gap: 10 }}>
             <h2 style={h2}>Seus buracos</h2>
             {[
-              { titulo: "Onde você vai bem", cor: "#4ade80", fundo: "rgba(74,222,128,0.15)", lista: data.best_holes || [] },
-              { titulo: "Onde treinar", cor: "#f87171", fundo: "rgba(239,68,68,0.15)", lista: data.hardest_holes || [] },
+              { titulo: "Onde você vai bem", cor: theme.successText, fundo: "rgba(74,222,128,0.15)", lista: data.best_holes || [] },
+              { titulo: "Onde treinar", cor: theme.dangerText, fundo: "rgba(239,68,68,0.15)", lista: data.hardest_holes || [] },
             ].filter((g) => g.lista.length > 0).map((g, gi) => (
               <div key={g.titulo} style={{ display: "flex", flexDirection: "column", gap: 4, ...(gi ? { borderTop: `1px solid ${theme.border}`, paddingTop: 8 } : {}) }}>
                 <span style={{ fontSize: 12, fontWeight: 600, color: g.cor, textTransform: "uppercase", letterSpacing: 0.6 }}>{g.titulo}</span>
@@ -227,7 +229,7 @@ export default function MyPerformance() {
           onClick={() => navigate("/player-history")}
           style={{ backgroundColor: theme.card, border: "none", borderRadius: 16, padding: "0 16px", minHeight: 56, display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: "inherit", fontSize: 15, fontWeight: 600, color: theme.textMain, cursor: "pointer" }}
         >
-          Ver todas as partidas <LuChevronRight size={18} color="#64748b" aria-hidden />
+          Ver todas as partidas <LuChevronRight size={18} color={theme.textMuted} aria-hidden />
         </button>
       </>
     );
@@ -253,7 +255,7 @@ export default function MyPerformance() {
                 role="tab"
                 aria-selected={sel}
                 onClick={() => setPeriod(p.value)}
-                style={{ height: 40, border: "none", borderRadius: 9, fontFamily: "inherit", fontSize: 12, cursor: "pointer", backgroundColor: sel ? theme.border : "transparent", color: sel ? "#f8fafc" : theme.textMuted, fontWeight: sel ? 700 : 500 }}
+                style={{ height: 40, border: "none", borderRadius: 9, fontFamily: "inherit", fontSize: 12, cursor: "pointer", backgroundColor: sel ? theme.border : "transparent", color: sel ? theme.textMain : theme.textMuted, fontWeight: sel ? 700 : 500 }}
               >
                 {p.label}
               </button>

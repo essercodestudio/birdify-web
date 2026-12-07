@@ -146,7 +146,7 @@ function AdminSponsors() {
 
         {/* Adicionar */}
         <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: 12, padding: 20, marginBottom: 20 }}>
-          <h3 style={{ color: theme.accent, fontSize: 16, margin: 0, marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
+          <h3 style={{ color: theme.accentText, fontSize: 16, margin: 0, marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
             <LuPlus size={16} />
             Adicionar patrocinador
           </h3>
@@ -239,7 +239,7 @@ function AdminSponsors() {
                     {sp.logo_url ? (
                       <img src={mediaUrl(sp.logo_url)} alt={sp.name} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
                     ) : (
-                      <span style={{ fontSize: 10, color: "#64748b", padding: 2, textAlign: "center", wordBreak: "break-word" }}>sem logo</span>
+                      <span style={{ fontSize: 10, color: theme.textMuted, padding: 2, textAlign: "center", wordBreak: "break-word" }}>sem logo</span>
                     )}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>

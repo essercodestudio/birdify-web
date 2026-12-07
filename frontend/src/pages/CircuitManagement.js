@@ -1,25 +1,24 @@
 // frontend/src/pages/CircuitManagement.js
 import React, { useState, useEffect, useCallback } from 'react';
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from '../services/api';
 import { getUser } from '../services/authStorage';
 import { useNavigate } from 'react-router-dom';
 import AdminNavMenu from '../components/AdminNavMenu';
 import { LuLink, LuTrash2, LuX } from 'react-icons/lu';
 
-const theme = {
-  bg:        '#0f172a',
-  card:      '#1e293b',
-  cardLight: '#334155',
-  accent:    '#22c55e',
-  gold:      '#eab308',
-  textMain:  '#f8fafc',
-  textMuted: '#94a3b8',
-  danger:    '#ef4444',
-  info:      '#38bdf8',
+// Paleta derivada do tema do clube (escuro/claro) — 2026-12-05.
+const makeTheme = (birdTheme) => ({ ...birdTheme, gold: birdTheme.goldText,
+  bg:        birdTheme.bg,
+  card:      birdTheme.card,
+  cardLight: birdTheme.cardLight,
+  accent:    birdTheme.mode === "light" ? "#15803d" : "#22c55e",
+  textMain:  birdTheme.textMain,
+  textMuted: birdTheme.textMuted,
   purple:    '#a78bfa',
-};
+});
 
-const s = {
+const makeS = (theme) => ({
   container:    { padding: '20px', backgroundColor: theme.bg, minHeight: '100vh', color: theme.textMain },
   header:       { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', borderBottom: `1px solid ${theme.cardLight}`, paddingBottom: '15px', flexWrap: 'wrap', gap: '10px' },
   card:         { backgroundColor: theme.card, padding: '25px', borderRadius: '15px', marginBottom: '25px' },
@@ -35,11 +34,13 @@ const s = {
   circuitRow:   { backgroundColor: theme.bg, padding: '18px 20px', borderRadius: '10px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', border: `1px solid ${theme.cardLight}` },
   stageRow:     { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: '8px', marginBottom: '8px', backgroundColor: theme.bg, border: `1px solid ${theme.cardLight}` },
   ruleRow:      { display: 'grid', gridTemplateColumns: '60px 1fr 40px', gap: '10px', alignItems: 'center', marginBottom: '8px' },
-  badge:        (color) => ({ backgroundColor: color, color: color === theme.cardLight ? '#e2e8f0' : '#0b1220', fontSize: '11px', fontWeight: 'bold', padding: '3px 9px', borderRadius: '10px', display: 'inline-block' }),
+  badge:        (color) => ({ backgroundColor: color, color: color === theme.cardLight ? theme.textSub : '#0b1220', fontSize: '11px', fontWeight: 'bold', padding: '3px 9px', borderRadius: '10px', display: 'inline-block' }),
   divider:      { borderTop: `1px solid ${theme.cardLight}`, margin: '25px 0' },
-};
+});
 
 export default function CircuitManagement() {
+  const theme = makeTheme(useBirdifyTheme());
+  const s = makeS(theme);
   const navigate = useNavigate();
 
   const [circuits,    setCircuits]    = useState([]);
@@ -442,7 +443,7 @@ export default function CircuitManagement() {
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
               onClick={() => handleManage(c)}
-              style={{ ...s.btn, backgroundColor: managing?.id === c.id ? theme.purple : theme.cardLight, color: '#fff' }}
+              style={{ ...s.btn, backgroundColor: managing?.id === c.id ? theme.purple : theme.cardLight, color: managing?.id === c.id ? '#fff' : theme.textMain }}
             >
               {managing?.id === c.id ? 'FECHAR' : 'GERENCIAR'}
             </button>

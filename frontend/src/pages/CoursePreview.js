@@ -2,6 +2,7 @@
 // Visualização pública do campo — grid de buracos com par colorido, distância e foto.
 // Rota /campo/:courseId — não exige login (mas filtra pelo clube via Detetive de Domínios).
 import React, { useEffect, useState } from "react";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { useParams } from "react-router-dom";
 import api from "../services/api";
 import { mediaUrl } from "../services/media";
@@ -9,18 +10,17 @@ import HoleDistanceBadge from "../components/HoleDistanceBadge";
 import { LuArrowLeft, LuMapPin, LuX, LuFlag } from "react-icons/lu";
 import { useGoBack } from "../utils/useGoBack";
 
-const theme = {
-  bg: "#0f172a",
-  card: "#1e293b",
-  cardLight: "#334155",
-  accent: "#22c55e",
-  gold: "#eab308",
-  info: "#38bdf8",
-  textMain: "#f8fafc",
-  textMuted: "#94a3b8",
-};
+// Paleta derivada do tema do clube (escuro/claro) — 2026-12-05.
+const makeTheme = (birdTheme) => ({ ...birdTheme, gold: birdTheme.goldText,
+  bg: birdTheme.bg,
+  card: birdTheme.card,
+  cardLight: birdTheme.cardLight,
+  accent: birdTheme.mode === "light" ? "#15803d" : "#22c55e",
+  textMain: birdTheme.textMain,
+  textMuted: birdTheme.textMuted,
+});
 
-const parColor = (par) => {
+const parColor = (theme, par) => {
   const p = Number(par);
   if (p === 3) return theme.info;
   if (p === 5) return theme.gold;
@@ -28,6 +28,8 @@ const parColor = (par) => {
 };
 
 export default function CoursePreview() {
+  const theme = makeTheme(useBirdifyTheme());
+  const backBtnStyle = backBtnStyleT(theme);
   const { courseId } = useParams();
   const goBack = useGoBack("/");
   const [data, setData] = useState(null);
@@ -110,7 +112,7 @@ export default function CoursePreview() {
                   {h.hole_number}
                 </span>
                 <span style={{
-                  backgroundColor: parColor(h.par),
+                  backgroundColor: parColor(theme, h.par),
                   color: "#0b1220",
                   padding: "3px 10px",
                   borderRadius: 999,
@@ -221,7 +223,7 @@ export default function CoursePreview() {
   );
 }
 
-const backBtnStyle = {
+const backBtnStyleT = (theme) => ({
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
@@ -233,4 +235,4 @@ const backBtnStyle = {
   borderRadius: 10,
   cursor: "pointer",
   fontSize: 14,
-};
+});

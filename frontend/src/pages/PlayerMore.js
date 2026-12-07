@@ -95,14 +95,14 @@ export default function PlayerMore() {
               <button key={it.key} onClick={it.onClick} style={{ ...rowBtn, borderTop: i ? `1px solid ${theme.border}` : "none" }}>
                 <it.Icon size={20} color={theme.accent} aria-hidden />
                 <span style={{ flexGrow: 1 }}>{it.label}</span>
-                <LuChevronRight size={18} color="#64748b" aria-hidden />
+                <LuChevronRight size={18} color={theme.textMuted} aria-hidden />
               </button>
             ))}
           </div>
         </section>
 
         <section aria-label="Sair" style={{ backgroundColor: theme.card, borderRadius: 16, overflow: "hidden" }}>
-          <button onClick={handleLogout} style={{ ...rowBtn, color: "#f87171", fontWeight: 600 }}>
+          <button onClick={handleLogout} style={{ ...rowBtn, color: theme.dangerText, fontWeight: 600 }}>
             <LuLogOut size={20} aria-hidden />
             Sair da conta
           </button>

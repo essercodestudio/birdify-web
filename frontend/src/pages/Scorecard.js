@@ -1,5 +1,6 @@
 // frontend/src/pages/Scorecard.js
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from "../services/api";
 import syncService from "../services/syncService";
 import { getIncompleteEntries, formatIncompleteSummary } from "../utils/scoreCompleteness";
@@ -23,12 +24,12 @@ const RESULT_LABELS = {
 };
 // Cor por resultado — segue paleta do design system (verde=abaixo do par,
 // cinza=par, vermelho=acima, amarelo=eagle/HiO).
-const RESULT_COLORS = {
-  hio: '#eab308', albatross: '#eab308', eagle: '#eab308',
-  birdie: '#22c55e',
-  par: '#94a3b8',
-  bogey: '#ef4444', double_bogey: '#ef4444', triple_bogey: '#ef4444',
-};
+const resultColors = (theme) => ({
+  hio: theme.gold, albatross: theme.gold, eagle: theme.gold,
+  birdie: theme.mode === 'light' ? '#15803d' : '#22c55e',
+  par: theme.textMuted,
+  bogey: theme.danger, double_bogey: theme.danger, triple_bogey: theme.danger,
+});
 // Deriva strokes a partir do resultado + par. Espelho de resultKindHelpers.js
 // no backend — MANTER SINCRONIZADO. Null quando resultado é impossível pro par
 // (ex: Albatross em par 3).
@@ -167,9 +168,11 @@ function Scorecard() {
   // timer; ao estourar 400ms sem novo toque, enfileira via syncService.
   const saveTimers = useRef({});
 
-  const theme = {
-    bg: '#0f172a', card: '#1e293b', cardLight: '#334155', accent: '#22c55e', 
-    gold: '#eab308', textMain: '#f8fafc', textMuted: '#94a3b8', danger: '#ef4444'
+  const birdTheme = useBirdifyTheme();
+
+  const theme = { ...birdTheme, gold: birdTheme.goldText,
+    bg: birdTheme.bg, card: birdTheme.card, cardLight: birdTheme.cardLight, accent: birdTheme.mode === "light" ? "#15803d" : "#22c55e", 
+     textMain: birdTheme.textMain, textMuted: birdTheme.textMuted, 
   };
 
   // Funções para gerenciar rascunho no localStorage.
@@ -912,7 +915,7 @@ function Scorecard() {
     playerName: { textAlign: "left", fontSize: "16px", fontWeight: "bold" },
     scoreControl: { display: "flex", alignItems: "center", gap: "15px" },
     scoreBtn: { width: "45px", height: "45px", borderRadius: "50%", border: "none", fontSize: "24px", fontWeight: "bold", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" },
-    scoreValue: { fontSize: "26px", fontWeight: "bold", minWidth: "35px", textAlign: "center", color: "#fff" },
+    scoreValue: { fontSize: "26px", fontWeight: "bold", minWidth: "35px", textAlign: "center", color: theme.textMain },
     minus: { backgroundColor: theme.danger, color: "white" },
     plus: { backgroundColor: theme.accent, color: "white" },
     summaryCard: { backgroundColor: theme.card, padding: "20px", borderRadius: "10px", marginTop: "20px", textAlign: "left", border: `1px solid ${theme.cardLight}` },
@@ -1067,7 +1070,7 @@ function Scorecard() {
             margin: "0 12px 10px", padding: "12px 14px", textAlign: "left",
             backgroundColor: "rgba(239,68,68,0.12)", border: `1px solid ${theme.danger}`, borderRadius: 12,
           }}>
-            <div style={{ fontWeight: "bold", color: "#f87171", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+            <div style={{ fontWeight: "bold", color: theme.dangerText, marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
               <LuTriangleAlert size={16} aria-hidden />
               Cartão invalidado após ajuste do administrador
             </div>
@@ -1087,7 +1090,7 @@ function Scorecard() {
             margin: "0 12px 10px", padding: "10px 14px", textAlign: "left", fontSize: 12,
             backgroundColor: "rgba(34,197,94,0.10)", border: `1px solid ${theme.accent}55`, borderRadius: 12,
           }}>
-            <span style={{ color: "#4ade80", fontWeight: "bold" }}>Cartão assinado</span>
+            <span style={{ color: theme.successText, fontWeight: "bold" }}>Cartão assinado</span>
             <span style={{ color: theme.textMuted }}>
               {" "}em {new Date(signature.signed_at).toLocaleString("pt-BR")} por {signature.signed_by_name}.
             </span>
@@ -1110,7 +1113,7 @@ function Scorecard() {
                     aria-label={`Tee ${perfil.tee.nome}`}
                     style={{
                       width: 9, height: 9, borderRadius: "50%", backgroundColor: perfil.tee.cor,
-                      border: perfil.tee.nome === "Branco" || perfil.tee.nome === "Preto" ? "1px solid #94a3b8" : "none",
+                      border: perfil.tee.nome === "Branco" || perfil.tee.nome === "Preto" ? `1px solid ${theme.textMuted}` : "none",
                     }}
                   />
                 )}
@@ -1126,7 +1129,7 @@ function Scorecard() {
                   id={p.id}
                   name={p.name}
                   isDupla={p._isDupla}
-                  detail={<>{detail}<span style={{ fontWeight: 800, color: "#facc15" }}>{pts} pt{pts === 1 ? "" : "s"}</span></>}
+                  detail={<>{detail}<span style={{ fontWeight: 800, color: theme.goldText }}>{pts} pt{pts === 1 ? "" : "s"}</span></>}
                   toPar={null}
                   strokes={score || (parKindEnabled ? par : undefined)}
                   par={par}
@@ -1142,7 +1145,7 @@ function Scorecard() {
                         const impossible = derived === null;
                         // Sem marcação ainda: o chip Par já aparece escolhido.
                         const active = kind ? kind === k : (!score && parKindEnabled && k === 'par');
-                        const baseColor = RESULT_COLORS[k];
+                        const baseColor = resultColors(theme)[k];
                         return (
                           <button
                             key={k}
@@ -1155,7 +1158,7 @@ function Scorecard() {
                               minHeight: 48, padding: '6px 4px', borderRadius: 10,
                               border: `1.5px solid ${active ? baseColor : theme.cardLight}`,
                               backgroundColor: active ? `${baseColor}2e` : theme.bg,
-                              color: impossible ? '#64748b' : (active ? baseColor : theme.textMain),
+                              color: impossible ? theme.textMuted : (active ? baseColor : theme.textMain),
                               cursor: impossible ? 'not-allowed' : 'pointer',
                               opacity: impossible ? 0.45 : 1,
                               fontSize: 12, fontWeight: active ? 800 : 600, textAlign: 'center', lineHeight: 1.15,

@@ -18,11 +18,11 @@ const TABS = [
   { id: "torneios", label: "Torneios" },
 ];
 
-function badgeStyle(diff) {
+function badgeStyle(theme, diff) {
   const base = { minWidth: 40, textAlign: "center", padding: "4px 6px", borderRadius: 6, fontSize: 13, fontWeight: 800, flexShrink: 0 };
-  if (diff < 0) return { ...base, background: "rgba(74,222,128,0.15)", color: "#4ade80" };
-  if (diff > 0) return { ...base, background: "rgba(239,68,68,0.15)", color: "#f87171" };
-  return { ...base, background: "rgba(148,163,184,0.10)", color: "#cbd5e1" };
+  if (diff < 0) return { ...base, background: "rgba(74,222,128,0.15)", color: theme.successText };
+  if (diff > 0) return { ...base, background: "rgba(239,68,68,0.15)", color: theme.dangerText };
+  return { ...base, background: "rgba(148,163,184,0.10)", color: theme.textSub };
 }
 const fmtDiff = (d) => (d === 0 ? "E" : d > 0 ? `+${d}` : `${d}`);
 
@@ -112,7 +112,7 @@ export default function PlayerHistory() {
                 role="tab"
                 aria-selected={sel}
                 onClick={() => { setTab(t.id); setOpenKey(null); }}
-                style={{ height: 40, border: "none", borderRadius: 9, fontFamily: "inherit", fontSize: 14, cursor: "pointer", backgroundColor: sel ? theme.border : "transparent", color: sel ? "#f8fafc" : theme.textMuted, fontWeight: sel ? 600 : 500 }}
+                style={{ height: 40, border: "none", borderRadius: 9, fontFamily: "inherit", fontSize: 14, cursor: "pointer", backgroundColor: sel ? theme.border : "transparent", color: sel ? theme.textMain : theme.textMuted, fontWeight: sel ? 600 : 500 }}
               >
                 {t.label} ({t.id === "treinos" ? trainings.length : tournaments.length})
               </button>
@@ -144,8 +144,8 @@ export default function PlayerHistory() {
                   {p.temBuracos ? (
                     <>
                       <span style={{ fontSize: 18, fontWeight: 800 }}>{p.total}</span>
-                      <span style={badgeStyle(p.diff)}>{fmtDiff(p.diff)}</span>
-                      <LuChevronDown size={18} color="#64748b" style={{ transform: aberto ? "rotate(180deg)" : "none", flexShrink: 0 }} aria-hidden />
+                      <span style={badgeStyle(theme, p.diff)}>{fmtDiff(p.diff)}</span>
+                      <LuChevronDown size={18} color={theme.textMuted} style={{ transform: aberto ? "rotate(180deg)" : "none", flexShrink: 0 }} aria-hidden />
                     </>
                   ) : (
                     <span style={{ fontSize: 12, color: theme.textMuted }}>sem tacadas</span>

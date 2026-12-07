@@ -7,8 +7,9 @@ import { LeaderboardView } from './Leaderboard';
 import { LuFlag, LuTriangleAlert, LuTrophy } from 'react-icons/lu';
 
 import BackButton from '../components/BackButton';
+import { useBirdifyTheme } from '../hooks/useBirdifyTheme';
 
-const T = {
+const T_DARK = {
   bg:        '#0a101f',
   card:      '#111827',
   cardLight: '#1f2937',
@@ -19,7 +20,25 @@ const T = {
   textSub:   '#cbd5e1',
   textMuted: '#94a3b8', // era #4b5563 (contraste 2:1, ilegível no sol)
   danger:    '#ef4444',
+  onAccent:  '#0b1220',
 };
+// Tema claro (2026-12-05): mesmas chaves, tons do LIGHT do useBirdifyTheme.
+const T_LIGHT = {
+  bg:        '#f1f5f9',
+  card:      '#ffffff',
+  cardLight: '#e2e8f0',
+  border:    '#cbd5e1',
+  accent:    '#15803d',
+  gold:      '#a16207',
+  textMain:  '#0f172a',
+  textSub:   '#334155',
+  textMuted: '#475569',
+  danger:    '#b91c1c',
+  onAccent:  '#ffffff',
+};
+function useT() {
+  return useBirdifyTheme().mode === 'light' ? T_LIGHT : T_DARK;
+}
 
 // Top 3 destacado por cor (ouro/prata/bronze) em vez de medalha emoji
 const MEDAL_COLORS = ['#eab308', '#9ca3af', '#b45309'];
@@ -62,6 +81,7 @@ function filterByCat(players, cat) {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 export default function CircuitRankingPublic() {
+  const T = useT();
   const { circuitId } = useParams();
 
   const [data,             setData]             = useState(null);
@@ -205,7 +225,7 @@ export default function CircuitRankingPublic() {
                       fontSize: '12px', fontWeight: '700', cursor: 'pointer', border: 'none',
                       transition: 'background-color 0.15s, color 0.15s',
                       backgroundColor: activeCategory === cat ? T.accent : T.cardLight,
-                      color:           activeCategory === cat ? '#000' : T.textSub,
+                      color:           activeCategory === cat ? T.onAccent : T.textSub,
                     }}>
                       {cat}
                     </button>
@@ -298,6 +318,7 @@ export default function CircuitRankingPublic() {
 
 // ─── PlayerRow ────────────────────────────────────────────────────────────────
 function PlayerRow({ player, pos, showDiscard, viewMode, finishedCount, onClick }) {
+  const T = useT();
   const isTop3  = pos <= 3;
   const total   = viewMode === 'oficial' ? player.total_oficial : player.total_bruto;
   const discards = player.discarded_stages || (player.discarded_stage ? [player.discarded_stage] : []);
@@ -360,6 +381,7 @@ function PlayerRow({ player, pos, showDiscard, viewMode, finishedCount, onClick 
 
 // ─── PlayerExtractModal ───────────────────────────────────────────────────────
 function PlayerExtractModal({ player, stageGrid, showDiscard, viewMode, onClose }) {
+  const T = useT();
   const total    = viewMode === 'oficial' ? player.total_oficial : player.total_bruto;
   const discards = player.discarded_stages || (player.discarded_stage ? [player.discarded_stage] : []);
   const category = getPlayerCategory(player);
@@ -467,6 +489,7 @@ function PlayerExtractModal({ player, stageGrid, showDiscard, viewMode, onClose 
 
 // ─── ExtractRow ───────────────────────────────────────────────────────────────
 function ExtractRow({ stage, entry, discarded }) {
+  const T = useT();
   const base = {
     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
     padding: '12px 14px', borderRadius: '10px',
@@ -542,6 +565,7 @@ function ExtractRow({ stage, entry, discarded }) {
 
 // ─── StagePill ────────────────────────────────────────────────────────────────
 function StagePill({ stage, onView }) {
+  const T = useT();
   const fin = !stage.virtual && stage.finished;
   const pnd = !stage.virtual && !stage.finished;
 
@@ -561,7 +585,7 @@ function StagePill({ stage, onView }) {
         <button onClick={onView} style={{
           width: '100%', padding: '10px 0', minHeight: 36, borderRadius: '8px',
           border: 'none', backgroundColor: T.accent,
-          color: '#0b1220', fontSize: '12px', fontWeight: '700',
+          color: T.onAccent, fontSize: '12px', fontWeight: '700',
           cursor: 'pointer', letterSpacing: '0.3px',
         }}>
           VER PLACAR
@@ -577,6 +601,7 @@ function StagePill({ stage, onView }) {
 
 // ─── TournamentLeaderboardModal ───────────────────────────────────────────────
 function TournamentLeaderboardModal({ tournamentId, tournamentName, stageNumber, stageId, circuitId, isAdmin, onPositionsUpdated, onClose }) {
+  const T = useT();
   const [players,          setPlayers]          = useState([]);
   const [showPodiumForm,   setShowPodiumForm]   = useState(false);
   const [podiumSelections, setPodiumSelections] = useState(
@@ -735,7 +760,7 @@ function TournamentLeaderboardModal({ tournamentId, tournamentName, stageNumber,
                 })
               )}
               <div style={{ display: 'flex', gap: '6px' }}>
-                <button onClick={handleSavePodium} disabled={savingPodium} style={{ flex: 1, padding: '9px', borderRadius: '8px', fontWeight: '700', fontSize: '12px', border: 'none', cursor: 'pointer', backgroundColor: T.accent, color: '#000', opacity: savingPodium ? 0.6 : 1 }}>
+                <button onClick={handleSavePodium} disabled={savingPodium} style={{ flex: 1, padding: '9px', borderRadius: '8px', fontWeight: '700', fontSize: '12px', border: 'none', cursor: 'pointer', backgroundColor: T.accent, color: T.onAccent, opacity: savingPodium ? 0.6 : 1 }}>
                   {savingPodium ? 'Salvando...' : 'SALVAR'}
                 </button>
                 <button onClick={handleClearPositions} disabled={savingPodium} style={{ flex: 1, padding: '9px', borderRadius: '8px', fontWeight: '700', fontSize: '12px', cursor: 'pointer', border: `1px solid ${T.danger}50`, backgroundColor: 'transparent', color: T.danger, opacity: savingPodium ? 0.6 : 1 }}>
@@ -757,6 +782,7 @@ function TournamentLeaderboardModal({ tournamentId, tournamentName, stageNumber,
 
 // ─── DiscardSwitch ────────────────────────────────────────────────────────────
 function DiscardSwitch({ enabled, onChange }) {
+  const T = useT();
   return (
     <div
       style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', userSelect: 'none' }}

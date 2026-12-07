@@ -1,5 +1,6 @@
 // frontend/src/pages/CourseManager.js
 import React, { useState, useEffect } from "react";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from "../services/api"; // Ajuste o caminho se necessário
 import { mediaUrl } from "../services/media";
 import { useNavigate } from "react-router-dom";
@@ -111,17 +112,18 @@ function CourseManager() {
   const [savingSlotMap, setSavingSlotMap] = useState(false);
 
   // TEMA PADRONIZADO BIRDIFY
-  const theme = {
-    bg: "#0f172a",
-    card: "#1e293b",
-    cardLight: "#334155",
-    accent: "#22c55e",
-    gold: "#eab308",
-    textMain: "#f8fafc",
-    textMuted: "#94a3b8",
-    danger: "#ef4444",
+  const birdTheme = useBirdifyTheme();
+  const theme = { ...birdTheme, gold: birdTheme.goldText,
+    bg: birdTheme.bg,
+    card: birdTheme.card,
+    cardLight: birdTheme.cardLight,
+    accent: birdTheme.mode === "light" ? "#15803d" : "#22c55e",
+    
+    textMain: birdTheme.textMain,
+    textMuted: birdTheme.textMuted,
+    
     blue: "#3b82f6",
-    info: "#38bdf8",
+    
   };
 
   useEffect(() => {

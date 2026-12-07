@@ -585,7 +585,7 @@ function TournamentManager() {
     btnDangerOutline: {
       padding: `${theme.space[2]}px ${theme.space[3]}px`,
       backgroundColor: "transparent",
-      color: "#f87171",
+      color: theme.dangerText,
       border: `1px solid ${theme.danger}`,
       borderRadius: theme.radius.sm,
       cursor: "pointer",
@@ -689,7 +689,7 @@ function TournamentManager() {
       gap: theme.space[2],
       padding: `${theme.space[2]}px ${theme.space[3]}px`,
       backgroundColor: theme.bg,
-      color: theme.accent,
+      color: theme.accentText,
       borderRadius: theme.radius.sm,
       border: `1px solid ${theme.border}`,
       fontFamily: "monospace",
@@ -864,10 +864,10 @@ function TournamentManager() {
               role="tab"
               aria-selected={sel}
               onClick={() => setSecao(sx.id)}
-              style={{ height: 46, padding: "0 16px", border: "none", background: "transparent", fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, marginBottom: -1, whiteSpace: "nowrap", color: sel ? "#f8fafc" : theme.textMuted, fontWeight: sel ? 600 : 500, borderBottom: `2px solid ${sel ? theme.accent : "transparent"}` }}
+              style={{ height: 46, padding: "0 16px", border: "none", background: "transparent", fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, marginBottom: -1, whiteSpace: "nowrap", color: sel ? theme.textMain : theme.textMuted, fontWeight: sel ? 600 : 500, borderBottom: `2px solid ${sel ? theme.accent : "transparent"}` }}
             >
               {sx.label}
-              {sx.badge > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", backgroundColor: "#fbbf24", borderRadius: 999, padding: "1px 7px" }}>{sx.badge}</span>}
+              {sx.badge > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: theme.bg, backgroundColor: "#fbbf24", borderRadius: 999, padding: "1px 7px" }}>{sx.badge}</span>}
             </button>
           );
         })}
@@ -939,7 +939,7 @@ function TournamentManager() {
                       desfazer de vez (libera os 2 em todo o torneio). */}
                   {isDoubles && insc.status === "APPROVED" && pairedInfoByUserId.has(insc.user_id) && (
                     <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: theme.space[2], marginTop: 2 }}>
-                      <span style={{ ...s.inscCategory, color: theme.accent, marginTop: 0 }}>
+                      <span style={{ ...s.inscCategory, color: theme.accentText, marginTop: 0 }}>
                         Em dupla c/ {pairedInfoByUserId.get(insc.user_id).partnerName}
                       </span>
                       <button

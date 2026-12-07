@@ -1,4 +1,5 @@
 import React, { useState, useContext } from "react";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from "../services/api";
 import { useNavigate, Link } from "react-router-dom";
 import { LuEye, LuEyeOff } from "react-icons/lu";
@@ -21,15 +22,17 @@ function Register() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const theme = {
-    bg: "#0f172a",
-    card: "#1e293b",
-    cardLight: "#334155",
-    accent: clubTheme?.primary_color || "#22c55e",
-    gold: "#eab308",
-    textMain: "#f8fafc",
-    textMuted: "#94a3b8",
-    danger: "#ef4444",
+  const birdTheme = useBirdifyTheme();
+
+  const theme = { ...birdTheme, gold: birdTheme.goldText,
+    bg: birdTheme.bg,
+    card: birdTheme.card,
+    cardLight: birdTheme.cardLight,
+    accent: clubTheme?.primary_color || birdTheme.accent,
+    
+    textMain: birdTheme.textMain,
+    textMuted: birdTheme.textMuted,
+    
   };
 
   const handleChange = (e) => {
@@ -137,8 +140,8 @@ function Register() {
     button: {
       width: "100%",
       padding: "16px",
-      backgroundColor: acceptedTerms ? theme.accent : "#475569",
-      color: acceptedTerms ? "#0f172a" : "#e2e8f0",
+      backgroundColor: acceptedTerms ? theme.accent : theme.border,
+      color: acceptedTerms ? theme.bg : theme.textSub,
       border: "none",
       borderRadius: "12px",
       cursor: acceptedTerms ? "pointer" : "not-allowed",
@@ -260,7 +263,7 @@ function Register() {
                 to="/privacidade"
                 target="_blank"
                 style={{
-                  color: theme.accent,
+                  color: theme.accentText,
                   textDecoration: "none",
                   fontWeight: "bold",
                 }}

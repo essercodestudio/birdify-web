@@ -6,8 +6,10 @@
 
 import React from "react";
 import { suggestTee } from "../utils/teeSuggestion";
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 
 export default function TeeSuggestionChip({ handicap, gender, rules }) {
+  const theme = useBirdifyTheme();
   const s = suggestTee(handicap, gender, rules);
   if (s.status === "no_rules") return null;
 
@@ -16,8 +18,8 @@ export default function TeeSuggestionChip({ handicap, gender, rules }) {
       <div
         style={{
           marginTop: 6, padding: "4px 10px", borderRadius: 999,
-          backgroundColor: "rgba(148,163,184,0.12)", border: "1px solid #475569",
-          color: "#94a3b8", fontSize: 11, fontWeight: 600,
+          backgroundColor: "rgba(148,163,184,0.12)", border: `1px solid ${theme.border}`,
+          color: theme.textMuted, fontSize: 11, fontWeight: 600,
           display: "inline-flex", alignItems: "center", gap: 6, lineHeight: 1.3,
         }}
       >
@@ -30,8 +32,8 @@ export default function TeeSuggestionChip({ handicap, gender, rules }) {
     <div
       style={{
         marginTop: 6, padding: "4px 10px", borderRadius: 999,
-        backgroundColor: "rgba(34,197,94,0.14)", border: "1px solid #22c55e",
-        color: "#22c55e", fontSize: 12, fontWeight: 700,
+        backgroundColor: "rgba(34,197,94,0.14)", border: `1px solid ${theme.successText}`,
+        color: theme.successText, fontSize: 12, fontWeight: 700,
         display: "inline-flex", alignItems: "center", gap: 6, lineHeight: 1.3,
       }}
     >

@@ -1,5 +1,6 @@
 // frontend/src/pages/Dashboard.js
 import React, { useState, useEffect, useCallback } from 'react';
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from '../services/api';
 import { getUser } from '../services/authStorage';
 import { useNavigate } from 'react-router-dom';
@@ -158,16 +159,18 @@ function Dashboard() {
   const DEFAULT_ENABLED = RESULT_KINDS.reduce((m, k) => ({ ...m, [k]: true }), {});
   const [resultKindEnabled, setResultKindEnabled] = useState(DEFAULT_ENABLED);
 
-  const theme = {
-    bg: '#0f172a',
-    card: '#1e293b',
-    cardLight: '#334155',
-    accent: '#22c55e',
-    gold: '#eab308',
-    textMain: '#f8fafc',
-    textMuted: '#94a3b8',
-    danger: '#ef4444',
-    info: '#38bdf8'
+  const birdTheme = useBirdifyTheme();
+
+  const theme = { ...birdTheme, gold: birdTheme.goldText,
+    bg: birdTheme.bg,
+    card: birdTheme.card,
+    cardLight: birdTheme.cardLight,
+    accent: birdTheme.mode === "light" ? "#15803d" : "#22c55e",
+    
+    textMain: birdTheme.textMain,
+    textMuted: birdTheme.textMuted,
+    
+    
   };
 
   const fetchTournaments = useCallback(async () => {
@@ -532,11 +535,11 @@ function Dashboard() {
     sectionTitle: { fontSize: '15px', color: theme.textMain, fontWeight: 600, marginBottom: '12px' },
     formGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' },
     inputGroup: { display: 'flex', flexDirection: 'column', gap: '6px' },
-    label: { fontSize: '12px', color: '#cbd5e1', fontWeight: 600, letterSpacing: '0.3px' },
+    label: { fontSize: '12px', color: theme.textSub, fontWeight: 600, letterSpacing: '0.3px' },
     input: { padding: '0 12px', minHeight: '44px', borderRadius: '10px', border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: theme.textMain, fontSize: '14px', boxSizing: 'border-box' },
     textarea: { padding: '10px 12px', borderRadius: '10px', border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, color: theme.textMain, minHeight: '80px', fontSize: '14px', fontFamily: 'inherit' },
     btnPrimary: { backgroundColor: theme.accent, color: '#052e16', border: 'none', height: '44px', padding: '0 22px', borderRadius: '10px', fontWeight: 700, fontSize: '14px', cursor: 'pointer' },
-    btnGhost: { backgroundColor: 'transparent', color: theme.textMain, border: '1px solid #475569', height: '36px', padding: '0 12px', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
+    btnGhost: { backgroundColor: 'transparent', color: theme.textMain, border: `1px solid ${theme.border}`, height: '36px', padding: '0 12px', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
     btnAction: { padding: '8px 12px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', color: '#fff' },
   };
 
@@ -612,7 +615,7 @@ function Dashboard() {
           <div role="tablist" aria-label="Filtro" style={{ display: 'flex', alignSelf: 'flex-start', backgroundColor: theme.card, borderRadius: 10, padding: 4, gap: 4 }}>
             {[{ id: 'abertos', label: `Abertos (${abertos.length})` }, { id: 'concluidos', label: `Concluídos (${concluidos.length})` }].map(tb => (
               <button key={tb.id} role="tab" aria-selected={listTab === tb.id} onClick={() => setListTab(tb.id)}
-                style={{ height: 34, padding: '0 14px', border: 'none', borderRadius: 7, fontSize: 13, cursor: 'pointer', backgroundColor: listTab === tb.id ? theme.cardLight : 'transparent', color: listTab === tb.id ? '#f8fafc' : theme.textMuted, fontWeight: listTab === tb.id ? 600 : 500 }}>
+                style={{ height: 34, padding: '0 14px', border: 'none', borderRadius: 7, fontSize: 13, cursor: 'pointer', backgroundColor: listTab === tb.id ? theme.cardLight : 'transparent', color: listTab === tb.id ? theme.textMain : theme.textMuted, fontWeight: listTab === tb.id ? 600 : 500 }}>
                 {tb.label}
               </button>
             ))}
@@ -631,8 +634,8 @@ function Dashboard() {
                 <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 16, fontWeight: 600 }}>{t.name}</span>
-                    {hoje && <span style={{ backgroundColor: '#fbbf24', color: '#0f172a', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, animation: 'pulse 1.5s infinite' }}>Ao vivo</span>}
-                    {t.status === 'concluido' && <span style={{ backgroundColor: theme.cardLight, color: '#cbd5e1', fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999 }}>Concluído</span>}
+                    {hoje && <span style={{ backgroundColor: '#fbbf24', color: theme.bg, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, animation: 'pulse 1.5s infinite' }}>Ao vivo</span>}
+                    {t.status === 'concluido' && <span style={{ backgroundColor: theme.cardLight, color: theme.textSub, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999 }}>Concluído</span>}
                   </div>
                   <span style={{ fontSize: 13, color: theme.textMuted, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <LuCalendarDays size={14} aria-hidden /> {fmtBR(t.start_date)}
@@ -647,7 +650,7 @@ function Dashboard() {
                   <button type="button" onClick={() => handleCopyLink(t.id)} style={styles.btnGhost}><LuLink size={13} aria-hidden /> Link</button>
                   <button type="button" onClick={() => handleExport(t.id)} style={styles.btnGhost}>Excel</button>
                   <button type="button" onClick={() => handleToggleStatus(t.id, t.status)} style={styles.btnGhost}>{t.status === 'concluido' ? 'Reabrir' : 'Concluir'}</button>
-                  <button type="button" onClick={() => handleDeleteTournament(t.id, t.name)} aria-label={`Excluir ${t.name}`} title="Excluir" style={{ ...styles.btnGhost, color: '#f87171', borderColor: '#7f1d1d' }}><LuTrash2 size={14} /></button>
+                  <button type="button" onClick={() => handleDeleteTournament(t.id, t.name)} aria-label={`Excluir ${t.name}`} title="Excluir" style={{ ...styles.btnGhost, color: theme.dangerText, borderColor: '#7f1d1d' }}><LuTrash2 size={14} /></button>
                 </div>
               </div>
             );
@@ -666,8 +669,8 @@ function Dashboard() {
               return (
                 <li key={label}>
                   <button type="button" onClick={() => goStep(n)} aria-current={atual ? 'step' : undefined}
-                    style={{ height: 40, padding: '0 14px 0 6px', borderRadius: 999, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, border: `1px solid ${atual ? theme.accent : theme.cardLight}`, backgroundColor: atual ? theme.card : 'transparent', color: atual ? '#f8fafc' : theme.textMuted, fontWeight: atual ? 600 : 500 }}>
-                    <span style={{ width: 28, height: 28, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, backgroundColor: atual || feito ? theme.accent : theme.cardLight, color: atual || feito ? '#052e16' : '#cbd5e1' }}>{n}</span>
+                    style={{ height: 40, padding: '0 14px 0 6px', borderRadius: 999, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, border: `1px solid ${atual ? theme.accent : theme.cardLight}`, backgroundColor: atual ? theme.card : 'transparent', color: atual ? theme.textMain : theme.textMuted, fontWeight: atual ? 600 : 500 }}>
+                    <span style={{ width: 28, height: 28, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, backgroundColor: atual || feito ? theme.accent : theme.cardLight, color: atual || feito ? '#052e16' : theme.textSub }}>{n}</span>
                     {label}
                   </button>
                 </li>
@@ -1200,7 +1203,7 @@ function Dashboard() {
               {step === 5 && (
                 <>
                   <div style={styles.sectionTitle}>Revisar e {isEditing ? 'salvar' : 'publicar'}</div>
-                  <div style={{ color: '#cbd5e1', fontSize: 14, lineHeight: 1.5, backgroundColor: theme.bg, borderRadius: 12, padding: 16 }}>
+                  <div style={{ color: theme.textSub, fontSize: 14, lineHeight: 1.5, backgroundColor: theme.bg, borderRadius: 12, padding: 16 }}>
                     Confira o resumo ao lado. {isEditing ? 'As alterações aparecem na hora para os jogadores.' : 'Depois de publicar, o torneio aparece no app dos jogadores do clube. Para colocar a imagem de capa, edite o torneio depois de publicado.'}
                   </div>
                 </>

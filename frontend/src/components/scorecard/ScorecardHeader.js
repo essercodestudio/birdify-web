@@ -4,20 +4,21 @@
 // atalho pro ranking.
 import React from "react";
 import { LuChevronLeft, LuTrophy } from "react-icons/lu";
-import { SC } from "./scoreStyle";
+import { useSC } from "./scoreStyle";
 
 function SyncStatus({ status }) {
+  const SC = useSC();
   if (!status) return null;
   const { online, pending = 0, syncing } = status;
-  let color = "#4ade80";
+  let color = SC.successText;
   let text = "Salvo";
   let pulse = false;
   if (!online) {
-    color = "#f87171";
+    color = SC.dangerText;
     text = `Aguardando conexão${pending > 0 ? ` (${pending})` : ""}`;
     pulse = true;
   } else if (pending > 0 || syncing) {
-    color = "#facc15";
+    color = SC.eagleText;
     text = `Sincronizando${pending > 0 ? ` (${pending})` : ""}`;
     pulse = true;
   }
@@ -39,6 +40,7 @@ function SyncStatus({ status }) {
 }
 
 export default function ScorecardHeader({ title, subtitle, syncStatus, roundLabel, onBack, onRanking, note }) {
+  const SC = useSC();
   return (
     <header
       style={{

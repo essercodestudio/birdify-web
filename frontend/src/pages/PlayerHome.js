@@ -230,7 +230,7 @@ function PlayerHome() {
   // ── Estilos modo A ─────────────────────────────────────────────────────────
   const card = { backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: 16 };
   const sectionTitle = { margin: 0, fontSize: 16, fontWeight: 600, color: theme.textMain };
-  const linkBtn = { background: "none", border: "none", padding: "0 4px", minHeight: 44, color: theme.accent, fontSize: 13, fontWeight: 600, cursor: "pointer" };
+  const linkBtn = { background: "none", border: "none", padding: "0 4px", minHeight: 44, color: theme.accentText, fontSize: 13, fontWeight: 600, cursor: "pointer" };
   const primaryBtn = {
     height: 48, width: "100%", borderRadius: 12, border: "none",
     backgroundColor: theme.accent, color: theme.accentContrast,
@@ -299,8 +299,8 @@ function PlayerHome() {
           if (resp) {
             const ok = resp === "confirmar";
             return (
-              <section key={pd.group_id} aria-live="polite" style={{ ...card, borderColor: ok ? theme.accent : "#475569", padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
-                {ok ? <LuCircleCheck size={24} color={theme.accent} aria-hidden /> : <LuCircleX size={24} color="#cbd5e1" aria-hidden />}
+              <section key={pd.group_id} aria-live="polite" style={{ ...card, borderColor: ok ? theme.accent : theme.border, padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
+                {ok ? <LuCircleCheck size={24} color={theme.accent} aria-hidden /> : <LuCircleX size={24} color={theme.textSub} aria-hidden />}
                 <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                   <span style={{ fontSize: 15, fontWeight: 600 }}>{ok ? "Partida confirmada" : "Você saiu desta partida"}</span>
                   <span style={{ fontSize: 13, color: theme.textMuted }}>
@@ -314,7 +314,7 @@ function PlayerHome() {
           const prazo = new Date(pd.deadline).toLocaleString("pt-BR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ }).replace(/\./g, "");
           return (
             <section key={pd.group_id} aria-label="Confirme sua partida" style={{ ...card, borderColor: "#fbbf24", padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, color: "#fbbf24", textTransform: "uppercase", letterSpacing: 0.6 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, color: theme.goldText, textTransform: "uppercase", letterSpacing: 0.6 }}>
                 <LuClock size={16} aria-hidden /> Confirme sua partida
               </span>
               <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.4 }}>
@@ -325,10 +325,10 @@ function PlayerHome() {
                 {pd.partners?.length > 0 && <span>Grupo: {pd.partners.join(", ")}</span>}
               </span>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", backgroundColor: theme.bg, borderRadius: 12, padding: "12px 14px" }}>
-                <span style={{ fontSize: 13, color: "#cbd5e1" }}>Seu resultado</span>
+                <span style={{ fontSize: 13, color: theme.textSub }}>Seu resultado</span>
                 <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{ fontSize: 22, fontWeight: 800 }}>{pd.total_strokes}</span>
-                  <span style={{ fontSize: 13, fontWeight: 800, padding: "4px 8px", borderRadius: 6, ...(diff < 0 ? { background: "rgba(74,222,128,0.15)", color: "#4ade80" } : diff > 0 ? { background: "rgba(239,68,68,0.15)", color: "#f87171" } : { background: "rgba(148,163,184,0.10)", color: "#cbd5e1" }) }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, padding: "4px 8px", borderRadius: 6, ...(diff < 0 ? { background: "rgba(74,222,128,0.15)", color: theme.successText } : diff > 0 ? { background: "rgba(239,68,68,0.15)", color: theme.dangerText } : { background: "rgba(148,163,184,0.10)", color: theme.textSub }) }}>
                     {diff === 0 ? "E" : diff > 0 ? `+${diff}` : diff}
                   </span>
                 </span>
@@ -357,7 +357,7 @@ function PlayerHome() {
           <section aria-label="Partida em andamento" style={{ ...card, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />
-              <span style={{ fontSize: 12, fontWeight: 600, color: theme.accent, textTransform: "uppercase", letterSpacing: 0.6 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: theme.accentText, textTransform: "uppercase", letterSpacing: 0.6 }}>
                 Partida em andamento
               </span>
             </div>
@@ -408,7 +408,7 @@ function PlayerHome() {
               style={{ ...card, padding: 14, display: "flex", gap: 14, alignItems: "center", textAlign: "left", cursor: "pointer", color: theme.textMain, fontFamily: "inherit" }}
             >
               <span style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: theme.border, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <span style={{ fontSize: 11, color: "#cbd5e1", textTransform: "uppercase" }}>{monthShort(nextTournament.start_date)}</span>
+                <span style={{ fontSize: 11, color: theme.textSub, textTransform: "uppercase" }}>{monthShort(nextTournament.start_date)}</span>
                 <span style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.1 }}>{dayNum(nextTournament.start_date)}</span>
               </span>
               <span style={{ display: "flex", flexDirection: "column", gap: 4, flexGrow: 1, minWidth: 0 }}>
@@ -419,7 +419,7 @@ function PlayerHome() {
                 </span>
               </span>
               {Number(nextTournament.is_subscribed) > 0 ? (
-                <span style={{ fontSize: 11, fontWeight: 600, color: theme.accent, border: `1px solid ${theme.accent}`, borderRadius: 999, padding: "4px 8px", flexShrink: 0 }}>Inscrito</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: theme.accentText, border: `1px solid ${theme.accent}`, borderRadius: 999, padding: "4px 8px", flexShrink: 0 }}>Inscrito</span>
               ) : (
                 <LuChevronRight size={18} color={theme.textMuted} aria-hidden />
               )}
@@ -440,7 +440,7 @@ function PlayerHome() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
                 {byPar.map((b) => (
                   <div key={b.par} style={{ backgroundColor: theme.card, borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ fontSize: 20, fontWeight: 700, color: b.holes_count ? (b.avg_diff > 0 ? "#f87171" : "#4ade80") : theme.textMuted }}>
+                    <span style={{ fontSize: 20, fontWeight: 700, color: b.holes_count ? (b.avg_diff > 0 ? theme.dangerText : theme.successText) : theme.textMuted }}>
                       {b.holes_count ? signed(b.avg_diff) : "–"}
                     </span>
                     <span style={{ fontSize: 12, color: theme.textMuted }}>Média par {b.par}</span>

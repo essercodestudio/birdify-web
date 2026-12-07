@@ -36,8 +36,8 @@ export default function PlayerBottomNav({ bottomOffset = 0 }) {
         right: 0,
         bottom: bottomOffset,
         height: NAV_HEIGHT,
-        backgroundColor: "#0b1222",
-        borderTop: `1px solid ${theme.card}`,
+        backgroundColor: theme.sidebar,
+        borderTop: `1px solid ${theme.mode === "light" ? theme.border : theme.card}`,
         display: "flex",
         alignItems: "stretch",
         justifyContent: "space-around",
@@ -50,7 +50,7 @@ export default function PlayerBottomNav({ bottomOffset = 0 }) {
         const active = prefix
           ? pathname === prefix || pathname.startsWith(prefix + "/")
           : pathname === "/";
-        const color = active ? theme.accent : theme.textMuted;
+        const color = active ? theme.accentText : theme.textMuted;
         return (
           <NavLink
             key={to}

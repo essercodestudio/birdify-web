@@ -92,7 +92,7 @@ export default function AddPartners({ groupId, players, onChange, theme, maxPlay
           </span>
         )}
       </div>
-      {erro && <span role="alert" style={{ fontSize: 13, color: "#f87171" }}>{erro}</span>}
+      {erro && <span role="alert" style={{ fontSize: 13, color: theme.dangerText }}>{erro}</span>}
     </section>
   );
 }

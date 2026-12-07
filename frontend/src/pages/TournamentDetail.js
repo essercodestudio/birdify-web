@@ -104,7 +104,7 @@ export default function TournamentDetail() {
         display: "flex", alignItems: "center", justifyContent: "center",
       }}
     >
-      {!t?.cover_image_path && <span style={{ fontSize: 13, color: "#cbd5e1" }}>{club.name || "Torneio"}</span>}
+      {!t?.cover_image_path && <span style={{ fontSize: 13, color: theme.textSub }}>{club.name || "Torneio"}</span>}
       <BackButton fallback="/torneios" style={{ position: "absolute", top: 16, left: 16, backgroundColor: "rgba(15, 23, 42, 0.85)" }} />
     </div>
   );
@@ -155,7 +155,7 @@ export default function TournamentDetail() {
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {chips.map((c) => (
-                <span key={c} style={{ fontSize: 11, fontWeight: 600, backgroundColor: theme.card, color: "#e2e8f0", borderRadius: 999, padding: "4px 10px" }}>{c}</span>
+                <span key={c} style={{ fontSize: 11, fontWeight: 600, backgroundColor: theme.card, color: theme.textSub, borderRadius: 999, padding: "4px 10px" }}>{c}</span>
               ))}
             </span>
             <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: -0.4 }}>{t.name}</h1>
@@ -211,7 +211,7 @@ export default function TournamentDetail() {
                 </>
               )}
               {whatsappLink && (
-                <a href={whatsappLink} target="_blank" rel="noreferrer" style={{ height: 48, borderRadius: 12, border: "1px solid #475569", color: theme.textMain, textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 600 }}>
+                <a href={whatsappLink} target="_blank" rel="noreferrer" style={{ height: 48, borderRadius: 12, border: `1px solid ${theme.border}`, color: theme.textMain, textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 600 }}>
                   Enviar comprovante no WhatsApp
                 </a>
               )}
@@ -230,14 +230,14 @@ export default function TournamentDetail() {
                       role="tab"
                       aria-selected={sel}
                       onClick={() => setAba(a.id)}
-                      style={{ height: 44, padding: 0, border: "none", background: "transparent", fontFamily: "inherit", fontSize: 14, cursor: "pointer", marginBottom: -1, whiteSpace: "nowrap", color: sel ? "#f8fafc" : theme.textMuted, fontWeight: sel ? 600 : 500, borderBottom: `2px solid ${sel ? theme.accent : "transparent"}` }}
+                      style={{ height: 44, padding: 0, border: "none", background: "transparent", fontFamily: "inherit", fontSize: 14, cursor: "pointer", marginBottom: -1, whiteSpace: "nowrap", color: sel ? theme.textMain : theme.textMuted, fontWeight: sel ? 600 : 500, borderBottom: `2px solid ${sel ? theme.accent : "transparent"}` }}
                     >
                       {a.label}
                     </button>
                   );
                 })}
               </div>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#cbd5e1", whiteSpace: "pre-wrap" }}>{abaAtual.content}</p>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: theme.textSub, whiteSpace: "pre-wrap" }}>{abaAtual.content}</p>
             </div>
           )}
 

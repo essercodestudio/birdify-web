@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { socket } from '../services/socket';
@@ -39,10 +40,8 @@ function TrainingLeaderboard() {
   };
 
   const accent = club?.primary_color || '#22c55e';
-  const theme  = {
-    bg: '#0f172a', card: '#1e293b', cardLight: '#334155', accent,
-    gold: '#eab308', textMain: '#f8fafc', textMuted: '#94a3b8', danger: '#ef4444',
-  };
+  const birdTheme = useBirdifyTheme();
+  const theme  = { ...birdTheme, gold: birdTheme.goldText, accent };
 
   const fetchRanking = useCallback(async () => {
     try {
@@ -100,9 +99,9 @@ function TrainingLeaderboard() {
     if (!s) return { bg: theme.cardLight, color: theme.textMuted, border: theme.cardLight };
     const diff = s - p;
     if (s === 1 || diff <= -2) return { bg: 'rgba(234,179,8,0.25)',   color: theme.gold,   border: theme.gold };
-    if (diff === -1)            return { bg: 'rgba(74,222,128,0.2)',   color: '#4ade80',    border: '#4ade80' };
-    if (diff === 0)             return { bg: 'rgba(203,213,225,0.07)', color: '#cbd5e1',    border: '#475569' };
-    return                             { bg: 'rgba(239,68,68,0.2)',    color: '#f87171', border: theme.danger };
+    if (diff === -1)            return { bg: 'rgba(74,222,128,0.2)',   color: theme.successText,    border: theme.successText };
+    if (diff === 0)             return { bg: 'rgba(203,213,225,0.07)', color: theme.textSub,    border: theme.border };
+    return                             { bg: 'rgba(239,68,68,0.2)',    color: theme.dangerText, border: theme.danger };
   };
 
   const getParFor = (holeNum) => {
@@ -139,8 +138,8 @@ function TrainingLeaderboard() {
     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '10px', paddingTop: '10px', borderTop: `1px solid ${theme.cardLight}` }}>
       {[
         { color: theme.gold,   label: 'Eagle / HiO' },
-        { color: '#4ade80',    label: 'Birdie' },
-        { color: '#cbd5e1',    label: 'Par' },
+        { color: theme.successText,    label: 'Birdie' },
+        { color: theme.textSub,    label: 'Par' },
         { color: theme.danger, label: 'Bogey+' },
       ].map(({ color, label }) => (
         <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -181,7 +180,7 @@ function TrainingLeaderboard() {
     headerRow: {
       display: 'grid', gridTemplateColumns: gridCols,
       padding: '12px 10px', backgroundColor: theme.cardLight,
-      color: '#cbd5e1', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', gap: '4px',
+      color: theme.textSub, fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', gap: '4px',
     },
     playerRow: (isFirst, hasPlayed) => ({
       display: 'grid', gridTemplateColumns: gridCols,
@@ -197,9 +196,9 @@ function TrainingLeaderboard() {
         : diff > 0 ? 'rgba(239,68,68,0.15)'
         : 'rgba(148,163,184,0.10)',
       color: !hasPlayed ? theme.textMuted
-        : diff < 0 ? '#4ade80'
-        : diff > 0 ? '#f87171'
-        : '#cbd5e1',
+        : diff < 0 ? theme.successText
+        : diff > 0 ? theme.dangerText
+        : theme.textSub,
     }),
   };
 

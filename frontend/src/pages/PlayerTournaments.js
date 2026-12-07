@@ -68,14 +68,14 @@ export default function PlayerTournaments() {
     concluidos: all.filter((t) => t.status === "concluido").slice().reverse(),
   }[tab];
 
-  const chip = { fontSize: 11, fontWeight: 600, backgroundColor: theme.bg, color: "#e2e8f0", borderRadius: 999, padding: "4px 10px" };
+  const chip = { fontSize: 11, fontWeight: 600, backgroundColor: theme.bg, color: theme.textSub, borderRadius: 999, padding: "4px 10px" };
   const badge = (tipo) => ({
     flexShrink: 0, fontSize: 11, fontWeight: 600, borderRadius: 999, padding: "4px 10px",
     ...(tipo === "inscrito"
-      ? { color: theme.accent, border: `1px solid ${theme.accent}` }
+      ? { color: theme.accentText, border: `1px solid ${theme.accent}` }
       : tipo === "aberto"
-        ? { color: theme.bg, backgroundColor: "#e2e8f0" }
-        : { color: "#cbd5e1", border: "1px solid #475569" }),
+        ? { color: theme.bg, backgroundColor: theme.textSub }
+        : { color: theme.textSub, border: `1px solid ${theme.border}` }),
   });
   const empty = {
     textAlign: "center", padding: 32, color: theme.textMuted, backgroundColor: theme.card,
@@ -128,7 +128,7 @@ export default function PlayerTournaments() {
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}><LuCalendarDays size={16} aria-hidden />{dataCurta(t.start_date, !concluido)}</span>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}><LuMapPin size={16} aria-hidden />{local}</span>
           </span>
-          <span style={{ fontSize: 12, color: "#cbd5e1", borderTop: `1px solid ${theme.border}`, paddingTop: 10 }}>{rodape}</span>
+          <span style={{ fontSize: 12, color: theme.textSub, borderTop: `1px solid ${theme.border}`, paddingTop: 10 }}>{rodape}</span>
         </span>
       </button>
     );
@@ -157,7 +157,7 @@ export default function PlayerTournaments() {
                 role="tab"
                 aria-selected={sel}
                 onClick={() => setTab(t.id)}
-                style={{ height: 40, border: "none", borderRadius: 9, fontFamily: "inherit", fontSize: 14, cursor: "pointer", backgroundColor: sel ? theme.border : "transparent", color: sel ? "#f8fafc" : theme.textMuted, fontWeight: sel ? 600 : 500 }}
+                style={{ height: 40, border: "none", borderRadius: 9, fontFamily: "inherit", fontSize: 14, cursor: "pointer", backgroundColor: sel ? theme.border : "transparent", color: sel ? theme.textMain : theme.textMuted, fontWeight: sel ? 600 : 500 }}
               >
                 {t.label}
               </button>

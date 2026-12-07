@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import api from '../services/api';
 import { useParams, useNavigate } from 'react-router-dom';
 
@@ -10,7 +11,9 @@ function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const theme = { bg: '#0f172a', card: '#1e293b', accent: '#22c55e', text: '#f8fafc', textMuted: '#94a3b8' };
+  const birdTheme = useBirdifyTheme();
+
+  const theme = { ...birdTheme, bg: birdTheme.bg, card: birdTheme.card, accent: birdTheme.mode === "light" ? "#15803d" : "#22c55e", text: birdTheme.textMain, textMuted: birdTheme.textMuted };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,11 +43,11 @@ function ResetPassword() {
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           <input 
             type="password" placeholder="Nova Senha" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength="6"
-            style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: '#334155', color: '#fff' }}
+            style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: theme.cardLight, color: theme.textMain }}
           />
           <input 
             type="password" placeholder="Confirmar Nova Senha" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength="6"
-            style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: '#334155', color: '#fff' }}
+            style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: theme.cardLight, color: theme.textMain }}
           />
           <button type="submit" disabled={loading} style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: theme.accent, color: '#000', fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer' }}>
             {loading ? 'Salvando...' : 'Salvar Nova Senha'}

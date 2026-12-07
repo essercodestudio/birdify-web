@@ -1,6 +1,8 @@
 // Card 1080x1350 (Instagram 4:5) renderizado em canvas offscreen para virar
 // imagem via html-to-image. Componente puro: só recebe dados prontos e desenha.
 // Fica escondido em position:fixed left:-9999px enquanto o hook captura.
+// Cores escuras FIXAS de propósito (2026-12-05): este card vira imagem pra
+// compartilhar e precisa sair igual em qualquer tema (claro/escuro/automático).
 import React, { forwardRef } from "react";
 
 const MARKETING_URL = process.env.REACT_APP_MARKETING_URL || "birdify.com.br";
