@@ -37,6 +37,7 @@ import TournamentDetail from './pages/TournamentDetail';
 import PlayerShell from './components/PlayerShell';
 import PlatformHome from './pages/platform/PlatformHome';
 import PlatformClub from './pages/platform/PlatformClub';
+import PlatformPlayers from './pages/platform/PlatformPlayers';
 import BlockedScreen from './pages/BlockedScreen';
 import { useBirdifyTheme } from './hooks/useBirdifyTheme';
 
@@ -361,6 +362,7 @@ function App() {
             <Route path="/admin/clube" element={<Navigate to="/admin/kpis" replace />} />
             <Route path="/plataforma" element={<PlatformRoute><PlatformHome /></PlatformRoute>} />
             <Route path="/plataforma/clube/:id" element={<PlatformRoute><PlatformClub /></PlatformRoute>} />
+            <Route path="/plataforma/jogadores" element={<PlatformRoute><PlatformPlayers /></PlatformRoute>} />
             {/* Reserva de tee time saiu do escopo (2026-11-24): links antigos voltam pro início. */}
             <Route path="/tee-times" element={<Navigate to="/" replace />} />
             <Route path="/my-bookings" element={<Navigate to="/" replace />} />
@@ -391,7 +393,7 @@ function App() {
           </Routes>
         </div>
 
-        {showSponsorBar && <GlobalSponsorsBar sponsors={globalSponsors} />}
+        {showSponsorBar && <SponsorBarGate sponsors={globalSponsors} />}
         </ClubGate>
       </Router>
      </AdminMembershipProvider>
@@ -423,6 +425,13 @@ function ClubGate({ blocked, message, children }) {
   if (isPlatformAdmin || getUser()?.is_platform_admin) return children;
   if (pathname === "/login") return children;
   return <BlockedScreen message={message} />;
+}
+
+// Patrocinadores são do clube — não aparecem no painel do Super Admin.
+function SponsorBarGate({ sponsors }) {
+  const { pathname } = useLocation();
+  if (pathname.startsWith("/plataforma")) return null;
+  return <GlobalSponsorsBar sponsors={sponsors} />;
 }
 
 function GlobalSponsorsBar({ sponsors }) {

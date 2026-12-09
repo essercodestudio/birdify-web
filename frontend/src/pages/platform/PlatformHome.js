@@ -11,13 +11,18 @@ import {
   PAY_LABEL, payTone, money, fmtDate, initials, errMsg,
 } from "./ui";
 
-function Kpi({ label, value, tone }) {
+function Kpi({ label, value, tone, onClick }) {
   const color = tone === "red" ? PT.dangerText : tone === "yellow" ? PT.goldText : PT.textMain;
+  const Tag = onClick ? "button" : "div";
   return (
-    <div style={{ backgroundColor: PT.card, border: `1px solid ${PT.border}`, borderRadius: 12, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      <span style={{ fontSize: 13, color: PT.textMuted }}>{label}</span>
+    <Tag
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      style={{ backgroundColor: PT.card, border: `1px solid ${PT.border}`, borderRadius: 12, padding: "14px 16px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, minWidth: 0, textAlign: "left", color: PT.textMain, cursor: onClick ? "pointer" : "default" }}
+    >
+      <span style={{ fontSize: 13, color: PT.textMuted }}>{label}{onClick ? " ›" : ""}</span>
       <span style={{ fontSize: 24, fontWeight: 800, color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</span>
-    </div>
+    </Tag>
   );
 }
 
@@ -141,7 +146,8 @@ export default function PlatformHome() {
           <Kpi label="Bloqueados" value={overview.clubs.bloqueados} tone={overview.clubs.bloqueados ? "yellow" : null} />
           <Kpi label="Inadimplentes" value={overview.inadimplentes} tone={overview.inadimplentes ? "red" : null} />
           <Kpi label="Receita mensal" value={money(overview.mrr)} />
-          <Kpi label="Jogadores" value={overview.players_total} />
+          <Kpi label="Jogadores cadastrados" value={overview.players_total} onClick={() => navigate("/plataforma/jogadores")} />
+          <Kpi label="Cadastros em 30 dias" value={overview.players_new_30d} />
           <Kpi label="Ativos em 30 dias" value={overview.players_active_30d} />
           <Kpi label="Treinos em 30 dias" value={overview.trainings_30d} />
         </div>
@@ -190,7 +196,7 @@ export default function PlatformHome() {
                 <Badge tone={payTone(c.payment_status, c.overdue)}>{c.overdue ? "Inadimplente" : PAY_LABEL[c.payment_status] || "Em dia"}</Badge>
               </span>
               <span style={{ fontSize: 13, color: PT.textSub }}>
-                {c.players} jogadores · {c.trainings_30d} treinos em 30 dias · {money(c.monthly_price)}/mês
+                {c.signups} cadastros · {c.players} jogaram · {c.trainings_30d} treinos em 30 dias · {money(c.monthly_price)}/mês
               </span>
             </button>
           ))}
@@ -200,7 +206,7 @@ export default function PlatformHome() {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
             <thead>
               <tr style={{ textAlign: "left", color: PT.textMuted, fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 }}>
-                {["Clube", "Acesso", "Pagamento", "Vencimento", "Mensal", "Jogadores", "Treinos 30d", "Torneios", ""].map((h) => (
+                {["Clube", "Acesso", "Pagamento", "Vencimento", "Mensal", "Cadastros", "Jogaram", "Treinos 30d", "Torneios", ""].map((h) => (
                   <th key={h} style={{ padding: "12px 14px", fontWeight: 700, borderBottom: `1px solid ${PT.border}` }}>{h}</th>
                 ))}
               </tr>
@@ -226,6 +232,11 @@ export default function PlatformHome() {
                   <td style={{ padding: "12px 14px" }}><Badge tone={payTone(c.payment_status, c.overdue)}>{c.overdue ? "Inadimplente" : PAY_LABEL[c.payment_status] || "Em dia"}</Badge></td>
                   <td style={{ padding: "12px 14px", color: c.overdue ? PT.dangerText : PT.textSub }}>{fmtDate(c.next_due_date)}</td>
                   <td style={{ padding: "12px 14px", color: PT.textSub }}>{money(c.monthly_price)}</td>
+                  <td style={{ padding: "12px 14px" }}>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); navigate(`/plataforma/jogadores?clube=${c.id}`); }} style={{ background: "none", border: "none", color: PT.accentText, fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "8px 4px", minHeight: 36 }}>
+                      {c.signups}
+                    </button>
+                  </td>
                   <td style={{ padding: "12px 14px" }}>{c.players}</td>
                   <td style={{ padding: "12px 14px" }}>{c.trainings_30d}</td>
                   <td style={{ padding: "12px 14px" }}>{c.tournaments}</td>

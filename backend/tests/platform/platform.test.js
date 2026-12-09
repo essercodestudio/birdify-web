@@ -142,3 +142,31 @@ describe("assinatura", () => {
     expect(det.body.payments).toHaveLength(1);
   });
 });
+
+describe("jogadores cadastrados", () => {
+  test("cadastro grava o clube do domínio; painel lista e resume por clube", async () => {
+    await api(HOSTS.clubB)
+      .post("/api/auth/register")
+      .send({ name: "Novo Jogador", email: "novo.jogador@clube.test", password: "segredo1", gender: "M" })
+      .expect(201);
+    const [[u]] = await db.query("SELECT signup_club_id, signup_club_source FROM users WHERE email = 'novo.jogador@clube.test'");
+    expect(u.signup_club_id).toBe(IDS.clubB);
+    expect(u.signup_club_source).toBe("cadastro");
+
+    const all = await api(HOSTS.clubA, SUPER).get("/api/platform/players").expect(200);
+    expect(all.body.total).toBeGreaterThanOrEqual(4);
+    const b = all.body.summary.find((s) => s.club_id === IDS.clubB);
+    expect(b.n).toBeGreaterThanOrEqual(1);
+
+    const onlyB = await api(HOSTS.clubA, SUPER).get(`/api/platform/players?club=${IDS.clubB}&q=novo.jogador`).expect(200);
+    expect(onlyB.body.total).toBe(1);
+    expect(onlyB.body.players[0].signup_club_domain).toBe(HOSTS.clubB);
+
+    const list = await api(HOSTS.clubA, SUPER).get("/api/platform/clubs").expect(200);
+    expect(list.body.find((c) => c.id === IDS.clubB).signups).toBe(1);
+  });
+
+  test("lista de jogadores é só do Super Admin", async () => {
+    await api(HOSTS.clubA, IDS.adminA).get("/api/platform/players").expect(403);
+  });
+});

@@ -8,6 +8,7 @@ router.use(requirePlatformAdmin);
 
 router.get("/overview", c.getOverview);
 router.get("/clubs", c.listClubs);
+router.get("/players", c.listPlayers);
 router.post("/clubs", c.createClub);
 router.get("/clubs/:id", c.getClub);
 router.put("/clubs/:id", c.updateClub);

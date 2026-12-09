@@ -50,7 +50,11 @@ CREATE TABLE IF NOT EXISTS users (
   whatsapp                 VARCHAR(30)  DEFAULT NULL,
   motivation               TEXT         DEFAULT NULL,
   created_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uk_users_email (email)
+  -- migration 2026_12_08_users_signup_club: clube do domínio do cadastro
+  signup_club_id           INT NULL,
+  signup_club_source       ENUM('cadastro','estimado') NULL,
+  UNIQUE KEY uk_users_email (email),
+  KEY idx_users_signup_club (signup_club_id)
 );
 
 -- ─── 3. club_admins (vínculo user↔clube, porta fina do requireAdmin) ─

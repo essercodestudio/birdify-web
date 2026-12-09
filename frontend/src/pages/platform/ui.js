@@ -3,7 +3,7 @@
 // clube), então usa sempre a mesma paleta escura com o verde da marca — não
 // muda conforme o tema do clube do endereço.
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { LuLogOut } from "react-icons/lu";
 import { buildTheme } from "../../hooks/useBirdifyTheme";
 import { logout } from "../../services/session";
@@ -34,6 +34,7 @@ export function initials(name) {
 
 export function Shell({ children, maxWidth = 1200 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const user = getUser();
   return (
     <div style={{ minHeight: "100vh", backgroundColor: PT.bg, color: PT.textMain, fontFamily: PT.font }}>
@@ -47,11 +48,27 @@ export function Shell({ children, maxWidth = 1200 }) {
             <span style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: PT.accent, color: PT.accentContrast, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 15 }}>B</span>
             <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.15 }}>
               <span style={{ fontSize: 15, fontWeight: 700 }}>Birdify</span>
-              <span style={{ fontSize: 12, color: PT.textMuted }}>Super Admin</span>
+              <span className="pt-brandsub" style={{ fontSize: 12, color: PT.textMuted }}>Super Admin</span>
             </span>
           </button>
+          <nav aria-label="Seções da plataforma" style={{ display: "flex", gap: 4, marginLeft: 12 }}>
+            {[["/plataforma", "Clubes"], ["/plataforma/jogadores", "Jogadores"]].map(([to, label]) => {
+              const active = to === "/plataforma" ? (pathname === to || pathname.startsWith("/plataforma/clube")) : pathname.startsWith(to);
+              return (
+                <button
+                  key={to}
+                  type="button"
+                  onClick={() => navigate(to)}
+                  aria-current={active ? "page" : undefined}
+                  style={{ minHeight: 40, padding: "0 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 14, fontWeight: active ? 700 : 500, backgroundColor: active ? PT.card : "transparent", color: active ? PT.textMain : PT.textSub }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </nav>
           <span style={{ flexGrow: 1 }} />
-          <span style={{ fontSize: 13, color: PT.textSub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 180 }}>{user?.name}</span>
+          <span className="pt-username" style={{ fontSize: 13, color: PT.textSub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 180 }}>{user?.name}</span>
           <button
             type="button"
             onClick={() => logout(navigate)}
@@ -63,6 +80,7 @@ export function Shell({ children, maxWidth = 1200 }) {
           </button>
         </div>
       </header>
+      <style>{`@media (max-width: 560px) { .pt-username, .pt-brandsub { display: none; } }`}</style>
       <main style={{ maxWidth, margin: "0 auto", padding: "20px 16px 48px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 16 }}>
         {children}
       </main>

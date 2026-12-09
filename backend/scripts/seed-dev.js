@@ -232,6 +232,20 @@ function tacadas(par, hcp, buraco, seed) {
     }
     await c.query("INSERT INTO training_scores (group_id, user_id, hole_number, strokes) VALUES ?", [tscores]);
 
+    // Clube de cadastro dos jogadores de teste = clube onde jogaram primeiro
+    // (mesma regra do backfill da migration 2026_12_08_users_signup_club).
+    await c.query(`
+      UPDATE users u JOIN (
+        SELECT user_id, club_id FROM (
+          SELECT a.user_id, a.club_id, ROW_NUMBER() OVER (PARTITION BY a.user_id ORDER BY a.at, a.club_id) rn
+            FROM (SELECT tp.user_id, tg.club_id, tp.joined_at at FROM training_participants tp JOIN training_groups tg ON tg.id = tp.group_id
+                  UNION ALL
+                  SELECT i.user_id, t.club_id, i.created_at FROM inscriptions i JOIN tournaments t ON t.id = i.tournament_id) a
+        ) r WHERE rn = 1
+      ) f ON f.user_id = u.id
+      SET u.signup_club_id = f.club_id, u.signup_club_source = 'cadastro'
+      WHERE u.role = 'PLAYER'`);
+
     await c.commit();
   } catch (e) {
     await c.rollback();

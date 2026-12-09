@@ -51,7 +51,11 @@ exports.getOverview = async (req, res) => {
               SUM(status = 'bloqueado') AS bloqueados
          FROM clubs`
     );
-    const [[players]] = await db.query("SELECT COUNT(*) AS n FROM users WHERE role = 'PLAYER'");
+    const [[players]] = await db.query(
+      `SELECT COUNT(*) AS n,
+              SUM(created_at >= NOW() - INTERVAL 30 DAY) AS novos_30d
+         FROM users WHERE role = 'PLAYER'`
+    );
     const [[active]] = await db.query(
       `SELECT COUNT(DISTINCT user_id) AS n FROM (
          SELECT tp.user_id FROM training_participants tp JOIN training_groups tg ON tg.id = tp.group_id
@@ -72,6 +76,7 @@ exports.getOverview = async (req, res) => {
     res.json({
       clubs: { total: Number(clubs.total) || 0, ativos: Number(clubs.ativos) || 0, bloqueados: Number(clubs.bloqueados) || 0 },
       players_total: Number(players.n) || 0,
+      players_new_30d: Number(players.novos_30d) || 0,
       players_active_30d: Number(active.n) || 0,
       trainings_30d: Number(trainings.n) || 0,
       mrr: Number(money.mrr) || 0,
@@ -96,6 +101,10 @@ exports.listClubs = async (req, res) => {
     );
     const [players] = await db.query(PLAYERS_BY_CLUB_SQL);
     const [admins] = await db.query("SELECT club_id, COUNT(*) AS n FROM club_admins GROUP BY club_id");
+    const [signups] = await db.query(
+      `SELECT signup_club_id AS club_id, COUNT(*) AS n FROM users
+        WHERE role = 'PLAYER' AND signup_club_id IS NOT NULL GROUP BY signup_club_id`
+    );
     const [trainings] = await db.query(
       `SELECT club_id, COUNT(*) AS n FROM training_groups
         WHERE created_at >= NOW() - INTERVAL 30 DAY GROUP BY club_id`
@@ -105,11 +114,12 @@ exports.listClubs = async (req, res) => {
         WHERE name NOT REGEXP '^Treino [0-9]{4}-[0-9]{2}-[0-9]{2}$' GROUP BY club_id`
     );
     const map = (list) => new Map(list.map((r) => [r.club_id, Number(r.n) || 0]));
-    const P = map(players), A = map(admins), T = map(trainings), TO = map(tournaments);
+    const P = map(players), A = map(admins), T = map(trainings), TO = map(tournaments), S = map(signups);
     res.json(rows.map((c) => ({
       ...c,
       overdue: !!Number(c.overdue),
       players: P.get(c.id) || 0,
+      signups: S.get(c.id) || 0,
       admins: A.get(c.id) || 0,
       trainings_30d: T.get(c.id) || 0,
       tournaments: TO.get(c.id) || 0,
@@ -432,6 +442,60 @@ exports.deletePayment = async (req, res) => {
     res.json({ message: "Pagamento removido." });
   } catch (err) {
     console.error("Erro em DELETE /platform/clubs/:id/payments:", err);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+// GET /api/platform/players?club=<id|none>&q=&limit=&offset=
+// Jogadores cadastrados (conta global) com o clube onde se cadastraram.
+// summary: total por clube de cadastro (inclui "sem registro").
+exports.listPlayers = async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    const q = String(req.query.q || "").trim().slice(0, 100);
+    const club = String(req.query.club || "");
+
+    const where = ["u.role = 'PLAYER'"];
+    const params = [];
+    if (club === "none") where.push("u.signup_club_id IS NULL");
+    else if (/^\d+$/.test(club)) { where.push("u.signup_club_id = ?"); params.push(Number(club)); }
+    if (q) { where.push("(u.name LIKE ? OR u.email LIKE ?)"); params.push(`%${q}%`, `%${q}%`); }
+    const W = where.join(" AND ");
+
+    const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total FROM users u WHERE ${W}`, params);
+    const [rows] = await db.query(
+      `SELECT u.id, u.name, u.email, u.gender, u.created_at,
+              u.signup_club_id, u.signup_club_source,
+              c.name AS signup_club_name, c.domain AS signup_club_domain,
+              (SELECT MAX(x.at) FROM (
+                 SELECT tp.joined_at AS at FROM training_participants tp WHERE tp.user_id = u.id
+                 UNION ALL
+                 SELECT i.created_at FROM inscriptions i WHERE i.user_id = u.id
+               ) x) AS last_activity
+         FROM users u
+         LEFT JOIN clubs c ON c.id = u.signup_club_id
+        WHERE ${W}
+        ORDER BY u.created_at DESC, u.id DESC
+        LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    const [summary] = await db.query(
+      `SELECT u.signup_club_id AS club_id, c.name AS club_name, c.domain,
+              COUNT(*) AS n,
+              SUM(u.signup_club_source = 'estimado') AS estimados
+         FROM users u LEFT JOIN clubs c ON c.id = u.signup_club_id
+        WHERE u.role = 'PLAYER'
+        GROUP BY u.signup_club_id, c.name, c.domain
+        ORDER BY n DESC`
+    );
+    res.json({
+      total: Number(total) || 0,
+      players: rows,
+      summary: summary.map((s) => ({ ...s, n: Number(s.n) || 0, estimados: Number(s.estimados) || 0 })),
+    });
+  } catch (err) {
+    console.error("Erro em GET /platform/players:", err);
     res.status(500).json({ error: "Erro interno no servidor." });
   }
 };

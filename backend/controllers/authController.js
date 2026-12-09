@@ -34,14 +34,17 @@ exports.register = async (req, res) => {
     const hash = bcrypt.hashSync(password, salt);
     const userRole = "PLAYER";
 
+    // signup_club_id (2026-12-08): clube do domínio onde o cadastro foi feito —
+    // o Super Admin vê de onde vem cada jogador.
     const insertQuery =
-      "INSERT INTO users (name, email, password_hash, gender, role) VALUES (?, ?, ?, ?, ?)";
+      "INSERT INTO users (name, email, password_hash, gender, role, signup_club_id, signup_club_source) VALUES (?, ?, ?, ?, ?, ?, 'cadastro')";
     const [result] = await db.execute(insertQuery, [
       name,
       email,
       hash,
       gender,
       userRole,
+      req.club?.id || null,
     ]);
 
     res
