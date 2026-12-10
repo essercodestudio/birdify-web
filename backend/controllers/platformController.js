@@ -4,6 +4,7 @@
 // escopo NÃO é req.club: o dono do Birdify enxerga e altera todos os clubes.
 // Toda alteração grava em platform_audit_log.
 const db = require("../db");
+const { passwordError } = require("../utils/passwordPolicy");
 const bcrypt = require("bcryptjs");
 
 const DEFAULT_CLUB_ID = 1; // "Birdify" — clube padrão do domínio raiz; nunca bloqueia
@@ -327,7 +328,8 @@ exports.addAdmin = async (req, res) => {
       userId = user.id;
     } else {
       if (name.length < 2) return res.status(400).json({ error: "Conta nova: informe o nome do administrador." });
-      if (password.length < 6) return res.status(400).json({ error: "Conta nova: a senha precisa ter pelo menos 6 caracteres." });
+      const pwErr = passwordError(password, email);
+      if (pwErr) return res.status(400).json({ error: `Conta nova: ${pwErr.charAt(0).toLowerCase()}${pwErr.slice(1)}` });
       const hash = bcrypt.hashSync(password, 10);
       const [r] = await db.query(
         "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'ADMIN')",

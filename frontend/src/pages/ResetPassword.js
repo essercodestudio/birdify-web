@@ -26,8 +26,8 @@ function ResetPassword() {
     setMessage('');
     try {
       const res = await api.post('/auth/reset-password', { token, newPassword });
-      setMessage(res.data.message);
-      setTimeout(() => navigate('/login'), 3000); // Manda pro login depois de 3 segundos
+      setMessage(`${res.data.message} Por segurança, saímos da sua conta em todos os aparelhos.`);
+      setTimeout(() => navigate('/login'), 3500); // Manda pro login depois de 3 segundos
     } catch (error) {
       setMessage(error.response?.data?.message || 'Erro ao redefinir a senha. O link pode ter expirado.');
     } finally {
@@ -42,11 +42,11 @@ function ResetPassword() {
         
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           <input 
-            type="password" placeholder="Nova Senha" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength="6"
+            type="password" placeholder="Nova senha (mínimo 8 caracteres)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} maxLength={72} autoComplete="new-password" aria-label="Nova senha"
             style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: theme.cardLight, color: theme.textMain }}
           />
           <input 
-            type="password" placeholder="Confirmar Nova Senha" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength="6"
+            type="password" placeholder="Confirmar nova senha" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} maxLength={72} autoComplete="new-password" aria-label="Confirmar nova senha"
             style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: theme.cardLight, color: theme.textMain }}
           />
           <button type="submit" disabled={loading} style={{ padding: '12px', borderRadius: '8px', border: 'none', backgroundColor: theme.accent, color: '#000', fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer' }}>

@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash            VARCHAR(255) NOT NULL,
   gender                   VARCHAR(20)  DEFAULT NULL,
   role                     ENUM('ADMIN','PLAYER') NOT NULL DEFAULT 'PLAYER',
-  reset_password_token     VARCHAR(64)  DEFAULT NULL,
+  reset_password_token     VARCHAR(255) DEFAULT NULL,  -- hash SHA-256 do código (2026-12-09)
   reset_password_expires   DATETIME     DEFAULT NULL,
   profile_photo_url        VARCHAR(500) DEFAULT NULL,
   bio                      TEXT         DEFAULT NULL,
@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS users (
   -- migration 2026_12_08_users_signup_club: clube do domínio do cadastro
   signup_club_id           INT NULL,
   signup_club_source       ENUM('cadastro','estimado') NULL,
+  -- migration 2026_12_09_users_token_version: revogação de sessão (JWT "tv")
+  token_version            INT NOT NULL DEFAULT 0,
   UNIQUE KEY uk_users_email (email),
   KEY idx_users_signup_club (signup_club_id)
 );

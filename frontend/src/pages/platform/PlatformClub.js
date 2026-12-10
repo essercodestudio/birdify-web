@@ -347,7 +347,7 @@ function AdminsTab({ club, admins, onSaved }) {
             <Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} required />
           </Field>
           <Field label="Nome (conta nova)"><Input value={form.name} onChange={(e) => set("name", e.target.value)} /></Field>
-          <Field label="Senha inicial (conta nova)" hint="Mínimo 6 caracteres. Passe para o administrador trocar depois.">
+          <Field label="Senha inicial (conta nova)" hint="Mínimo 8 caracteres. Passe para o administrador trocar depois.">
             <Input type="text" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
           </Field>
           <Notice kind={msg?.kind}>{msg?.text}</Notice>

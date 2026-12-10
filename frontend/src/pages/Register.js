@@ -207,11 +207,14 @@ function Register() {
             <input
               type={showPassword ? "text" : "password"}
               name="password"
-              placeholder="Mínimo 6 caracteres"
+              placeholder="Mínimo 8 caracteres"
               value={formData.password}
               onChange={handleChange}
               style={{ ...styles.input, marginBottom: 0, paddingRight: "48px" }}
               required
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
             />
             <button
               type="button"

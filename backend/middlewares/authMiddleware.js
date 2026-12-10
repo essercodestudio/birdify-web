@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
 const db = require("../db");
 
-const requireAuth = (req, res, next) => {
+const requireAuth = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -10,13 +10,32 @@ const requireAuth = (req, res, next) => {
 
   const token = authHeader.split(" ")[1];
 
+  let decoded;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
-    next();
+    decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
   } catch (err) {
     return res.status(401).json({ message: "Token inválido ou expirado." });
   }
+
+  // Revogação de sessão (2026-12-09): o token só vale se a versão dele bater
+  // com users.token_version. Trocar a senha ou "sair de todos os aparelhos"
+  // incrementa a versão. Token antigo sem "tv" conta como versão 0.
+  // O role também vem do banco: admin rebaixado perde o acesso na hora,
+  // sem esperar o token expirar. Conta apagada → 401.
+  try {
+    const [rows] = await db.query(
+      "SELECT role, token_version FROM users WHERE id = ? LIMIT 1",
+      [decoded.id]
+    );
+    if (rows.length === 0 || Number(rows[0].token_version) !== Number(decoded.tv || 0)) {
+      return res.status(401).json({ message: "Sessão encerrada. Entre novamente." });
+    }
+    req.user = { ...decoded, role: rows[0].role };
+  } catch (err) {
+    console.error("Erro ao validar sessão:", err);
+    return res.status(500).json({ message: "Erro interno no servidor." });
+  }
+  next();
 };
 
 // requireAdmin: exige role ADMIN (porta grossa) E vínculo do usuário com o

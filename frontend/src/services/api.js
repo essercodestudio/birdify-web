@@ -40,7 +40,11 @@ api.interceptors.response.use(
     if (error.response && error.response.status === 423 && error.response.data?.code === 'CLUB_BLOCKED') {
       window.dispatchEvent(new CustomEvent('birdify:club-blocked', { detail: error.response.data.message }));
     }
-    if (error.response && error.response.status === 401) {
+    // 401 em /auth/* é login ou código errado — a própria tela mostra a
+    // mensagem; não pode recarregar a página. Fora disso, 401 = sessão
+    // expirada ou encerrada (troca de senha, "sair de todos os aparelhos").
+    const isAuthCall = /\/auth\/(login|register|forgot-password|reset-password)/.test(error.config?.url || '');
+    if (error.response && error.response.status === 401 && !isAuthCall) {
       clearSession();
       window.location.href = '/login';
     }

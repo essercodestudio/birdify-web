@@ -17,6 +17,7 @@ const { initCronJobs } = require("./services/cronService");
 const socketService = require("./services/socketService");
 const jwt = require("jsonwebtoken");
 const { requireAdmin, requireAuth, requirePlatformAdmin, isPlatformAdmin } = require("./middlewares/authMiddleware");
+const { imageFileFilter, safeImageExt, verifyUploadedImage } = require("./utils/imageUpload");
 
 const authRoutes = require("./routes/authRoutes");
 const tournamentRoutes = require("./routes/tournamentRoutes");
@@ -35,8 +36,25 @@ const tournamentDuplaRoutes = require("./routes/tournamentDuplaRoutes");
 const platformRoutes = require("./routes/platformRoutes");
 const { saveMyPhoto } = require("./controllers/userController");
 
+// Sem segredo do JWT qualquer um forjaria login — não sobe (auditoria 2026-12-09).
+if (!process.env.JWT_SECRET) {
+  console.error("JWT_SECRET não definido no .env — servidor não vai subir.");
+  process.exit(1);
+}
+if (process.env.JWT_SECRET.length < 32) {
+  console.warn("Aviso de segurança: JWT_SECRET tem menos de 32 caracteres. Troque por um segredo longo e aleatório.");
+}
+
 const app = express();
 const server = http.createServer(app);
+
+// Produção roda atrás do Nginx (mesma máquina), que manda o IP real em
+// X-Forwarded-For. Sem isto o req.ip é sempre 127.0.0.1 e o limite de login
+// vale pra todos juntos (e o express-rate-limit enche o log de
+// ERR_ERL_UNEXPECTED_X_FORWARDED_FOR). "loopback": só acredita no cabeçalho
+// quando a conexão vem da própria máquina — quem bater direto na porta 3001
+// pela internet não consegue forjar o IP pra driblar o limite.
+app.set("trust proxy", "loopback");
 
 // Aceita lista separada por vírgula (FRONTEND_URLS) para suportar
 // staging + produção + previews simultaneamente. Mantém compatibilidade
@@ -109,15 +127,12 @@ const sponsorUpload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, sponsorUploadsDir),
     filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase() || ".jpg";
-      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`);
+      // Extensão vem do tipo validado, nunca do nome original (ver utils/imageUpload.js).
+      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${safeImageExt(file)}`);
     },
   }),
   limits: { fileSize: 3 * 1024 * 1024 },
-  fileFilter: (req, file, cb) =>
-    /^image\//.test(file.mimetype)
-      ? cb(null, true)
-      : cb(new Error("Apenas imagens são permitidas.")),
+  fileFilter: imageFileFilter(),
 });
 
 // ─── Upload de foto de perfil do jogador (mesmo padrão dos sponsors) ─────────
@@ -128,15 +143,12 @@ const avatarUpload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, avatarUploadsDir),
     filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase() || ".jpg";
-      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`);
+      // Extensão vem do tipo validado, nunca do nome original (ver utils/imageUpload.js).
+      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${safeImageExt(file)}`);
     },
   }),
   limits: { fileSize: 3 * 1024 * 1024 },
-  fileFilter: (req, file, cb) =>
-    /^image\//.test(file.mimetype)
-      ? cb(null, true)
-      : cb(new Error("Apenas imagens são permitidas.")),
+  fileFilter: imageFileFilter(),
 });
 
 // Helmet como primeiro middleware — protege contra vulnerabilidades HTTP comuns.
@@ -153,23 +165,55 @@ if (!["production", "test"].includes(process.env.NODE_ENV)) {
   app.use(morgan("dev"));
 }
 
+// Limites de tentativa (auditoria 2026-12-09). Só funcionam por pessoa
+// porque o "trust proxy" acima faz o req.ip ser o IP real do cliente; antes
+// todo mundo chegava como 127.0.0.1 (Nginx) e dividia o mesmo limite.
+// Clube costuma ter um Wi-Fi só pra todos: login com sucesso não conta, e o
+// limite de cadastro comporta um dia de torneio com gente nova.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     error: "Muitas tentativas. Aguarde 15 minutos e tente novamente.",
+    message: "Muitas tentativas. Aguarde 15 minutos e tente novamente.",
   },
 });
 
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 10,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     error: "Limite de cadastros atingido. Tente novamente em 1 hora.",
+    message: "Limite de cadastros atingido. Tente novamente em 1 hora.",
+  },
+});
+
+// Esqueci a senha: evita disparo de e-mail em massa.
+const forgotLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Muitos pedidos de recuperação. Tente novamente em 1 hora.",
+    message: "Muitos pedidos de recuperação. Tente novamente em 1 hora.",
+  },
+});
+
+// Redefinir senha: evita adivinhar o código do link.
+const resetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Muitas tentativas. Aguarde 15 minutos e tente novamente.",
+    message: "Muitas tentativas. Aguarde 15 minutos e tente novamente.",
   },
 });
 
@@ -236,6 +280,8 @@ app.use(async (req, res, next) => {
 
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/register", registerLimiter);
+app.use("/api/auth/forgot-password", forgotLimiter);
+app.use("/api/auth/reset-password", resetLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/tournaments", tournamentRoutes);
 app.use("/api/groups", groupRoutes);
@@ -257,6 +303,7 @@ app.post(
   "/api/platform/upload",
   requirePlatformAdmin,
   sponsorUpload.single("logo"),
+  verifyUploadedImage,
   (req, res) => {
     if (!req.file) return res.status(400).json({ error: "Nenhum arquivo enviado." });
     res.json({ url: `/uploads/sponsors/${req.file.filename}` });
@@ -268,6 +315,7 @@ app.post(
   "/api/users/me/photo",
   requireAuth,
   avatarUpload.single("photo"),
+  verifyUploadedImage,
   saveMyPhoto
 );
 
@@ -275,6 +323,7 @@ app.post(
   "/api/sponsors/upload",
   requireAdmin,
   sponsorUpload.single("logo"),
+  verifyUploadedImage,
   (req, res) => {
     if (!req.file) return res.status(400).json({ error: "Nenhum arquivo enviado." });
     res.json({ url: `/uploads/sponsors/${req.file.filename}` });
@@ -300,6 +349,14 @@ app.get("/api/theme", (req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  // Upload recusado (tipo/tamanho): resposta clara em vez de 500.
+  if (err instanceof multer.MulterError) {
+    const msg = err.code === "LIMIT_FILE_SIZE" ? "Imagem muito grande (máx. 3 MB)." : "Upload inválido.";
+    return res.status(400).json({ error: msg });
+  }
+  if (err?.code === "INVALID_IMAGE") {
+    return res.status(400).json({ error: err.message });
+  }
   console.error("💥 Erro não tratado:", err);
   res.status(500).json({ error: "Erro interno no servidor." });
 });

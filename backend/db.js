@@ -4,8 +4,19 @@ const path = require("path");
 // Garante que o dotenv encontre o arquivo .env usando o caminho absoluto
 require("dotenv").config({ path: path.resolve(__dirname, ".env"), quiet: true });
 
+const DB_HOST = process.env.DB_HOST || "localhost";
+
+// mysql2 >= 3.2x recusa, por padrão, buscar a chave RSA do MySQL numa conexão
+// sem TLS (proteção contra quem está no meio da rede). O MySQL 8 pede essa
+// chave no 1º login de cada usuário depois que o servidor reinicia — sem isto
+// o app não conectaria após um restart do MySQL. Só liberamos quando o banco
+// está na MESMA máquina (loopback): não existe rede no meio pra interceptar.
+// Banco remoto continua bloqueado — aí o certo é usar TLS.
+const isLoopback = ["localhost", "127.0.0.1", "::1"].includes(DB_HOST);
+
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || "localhost",
+  host: DB_HOST,
+  allowPublicKeyRetrieval: isLoopback,
   port: Number(process.env.DB_PORT) || 3306,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,

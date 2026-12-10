@@ -8,6 +8,7 @@ const courseTeeRulesController = require('../controllers/courseTeeRulesControlle
 const courseTeesController = require('../controllers/courseTeesController');
 const courseYardSlotMapController = require('../controllers/courseYardSlotMapController');
 const { requireAuth, requireAdmin } = require('../middlewares/authMiddleware');
+const { verifyUploadedImage } = require('../utils/imageUpload');
 
 // Upload de imagem por buraco — arquivo vai pra public/uploads/holes/{clubId}/
 // e o nome é determinístico ({courseId}-{holeNumber}.ext) pra substituir versões antigas.
@@ -69,6 +70,7 @@ router.post(
   '/:courseId/holes/:holeNumber/image',
   requireAdmin,
   holeImagesUpload.single('image'),
+  verifyUploadedImage,
   courseController.uploadHoleImage,
 );
 router.delete(

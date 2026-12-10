@@ -12,7 +12,7 @@ import { ThemeContext, useAdminMembership } from "../App";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { mediaUrl } from "../services/media";
 import ProfileModal from "../components/ProfileModal";
-import { LuUser, LuHistory, LuChartColumn, LuLayoutDashboard, LuLogOut, LuChevronRight } from "react-icons/lu";
+import { LuUser, LuHistory, LuChartColumn, LuLayoutDashboard, LuLogOut, LuChevronRight, LuSmartphone } from "react-icons/lu";
 
 const initials = (name) =>
   (name || "").split(" ").filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || "J";
@@ -26,6 +26,9 @@ export default function PlayerMore() {
   const [user] = useState(() => getUser());
   const [profile, setProfile] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  // "Sair de todos os aparelhos" pede um segundo toque pra confirmar.
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [allBusy, setAllBusy] = useState(false);
 
   useEffect(() => {
     api.get("/users/me/profile").then((r) => setProfile(r.data)).catch(() => {});
@@ -48,6 +51,17 @@ export default function PlayerMore() {
       }
     } catch (_) {}
     logout(navigate);
+  };
+
+  // Encerra a sessão em todo aparelho (celular perdido, conta aberta em
+  // computador do clube). O servidor invalida todos os tokens desta conta.
+  const handleLogoutAll = async () => {
+    if (!confirmAll) { setConfirmAll(true); return; }
+    setAllBusy(true);
+    try {
+      await api.post("/auth/logout-all");
+    } catch (_) { /* mesmo com erro, sai deste aparelho */ }
+    handleLogout();
   };
 
   const items = [
@@ -105,6 +119,23 @@ export default function PlayerMore() {
           <button onClick={handleLogout} style={{ ...rowBtn, color: theme.dangerText, fontWeight: 600 }}>
             <LuLogOut size={20} aria-hidden />
             Sair da conta
+          </button>
+          <button
+            onClick={handleLogoutAll}
+            onBlur={() => setConfirmAll(false)}
+            disabled={allBusy}
+            aria-live="polite"
+            style={{ ...rowBtn, borderTop: `1px solid ${theme.border}`, minHeight: 64, alignItems: "center" }}
+          >
+            <LuSmartphone size={20} color={theme.textSub} aria-hidden />
+            <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ fontWeight: 600, color: confirmAll ? theme.dangerText : theme.textMain }}>
+                {allBusy ? "Saindo..." : confirmAll ? "Toque de novo para confirmar" : "Sair de todos os aparelhos"}
+              </span>
+              <span style={{ fontSize: 13, color: theme.textSub }}>
+                Use se perdeu o celular ou entrou em outro aparelho
+              </span>
+            </span>
           </button>
         </section>
       </div>

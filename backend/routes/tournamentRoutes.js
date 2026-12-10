@@ -14,6 +14,7 @@ const multer = require('multer');
 const router = express.Router();
 const tournamentController = require('../controllers/tournamentController');
 const { requireAuth, requireAdmin } = require('../middlewares/authMiddleware');
+const { verifyUploadedImage } = require('../utils/imageUpload');
 
 // Onda C · Fase C.5: upload de capa do torneio.
 // Mesmo padrao do holeImagesUpload (courseRoutes.js): diskStorage isolado
@@ -61,6 +62,7 @@ router.post(
     '/:id/cover',
     requireAdmin,
     tournamentCoverUpload.single('cover'),
+    verifyUploadedImage,
     tournamentController.uploadTournamentCover,
 );
 
