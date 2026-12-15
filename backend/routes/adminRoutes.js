@@ -23,6 +23,9 @@ router.get("/trainings", requireAdmin, adminController.listTrainings);
 // Item 1+2 (2026-08-28 tarde): tela AdminTrainings dedicada agrupa por DIA.
 // Endpoint agregado — 1 linha por DATE(created_at) com contagens/status.
 router.get("/trainings/by-date", requireAdmin, adminController.listTrainingsByDate);
+// Configuração do treino do dia (2026-12-15): pedir handicap + categorias do ranking.
+router.get("/training-settings", requireAdmin, adminController.getTrainingSettings);
+router.put("/training-settings", requireAdmin, adminController.updateTrainingSettings);
 // Treino com confirmação (Onda 3): alertas (recusou / prazo vencido) e decisão do admin.
 router.get("/trainings/confirmations", requireAdmin, adminController.getTrainingConfirmations);
 router.post("/trainings/confirmations/resolve", requireAdmin, adminController.resolveTrainingConfirmation);

@@ -2,6 +2,7 @@
 const db = require("../db");
 const ExcelJS = require("exceljs");
 const { isPlatformAdmin } = require("../middlewares/authMiddleware");
+const { TRAINING_CATEGORIES, needsHandicap, readSettings } = require("../utils/trainingSettings");
 
 // GET /api/admin/dashboard
 // Retorna KPIs consolidados do clube atual (req.club.id).
@@ -534,6 +535,60 @@ exports.updateClub = async (req, res) => {
     error: "A identidade visual do clube é definida pela equipe Birdify. Fale com o suporte para alterar.",
     code: "VISUAL_MANAGED_BY_PLATFORM",
   });
+};
+
+// ─── Configuração do treino do dia (2026-12-15) ──────────────────────────
+// GET /api/admin/training-settings — o que o admin configurou + opções.
+exports.getTrainingSettings = async (req, res) => {
+  try {
+    const cid = req.club?.id;
+    if (!cid) return res.status(400).json({ error: "Clube não identificado." });
+    const [rows] = await db.query("SELECT * FROM clubs WHERE id = ?", [cid]);
+    const s = readSettings(rows[0]);
+    res.json({
+      ask_handicap: s.ask_handicap,
+      categories: s.saved_categories,
+      options: TRAINING_CATEGORIES.map((c) => ({ key: c, needs_handicap: needsHandicap(c) })),
+    });
+  } catch (error) {
+    console.error("Erro ao ler configuração do treino:", error);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
+};
+
+// PUT /api/admin/training-settings  { ask_handicap?: boolean, categories?: string[] }
+exports.updateTrainingSettings = async (req, res) => {
+  try {
+    const cid = req.club?.id;
+    if (!cid) return res.status(400).json({ error: "Clube não identificado." });
+    const b = req.body || {};
+    const sets = [];
+    const params = [];
+
+    if (b.ask_handicap !== undefined) {
+      if (typeof b.ask_handicap !== "boolean") return res.status(400).json({ error: "Valor inválido para o handicap." });
+      sets.push("training_ask_handicap = ?");
+      params.push(b.ask_handicap ? 1 : 0);
+    }
+    if (b.categories !== undefined) {
+      if (!Array.isArray(b.categories) || b.categories.some((c) => !TRAINING_CATEGORIES.includes(c))) {
+        return res.status(400).json({ error: "Categoria inválida." });
+      }
+      const list = TRAINING_CATEGORIES.filter((c) => b.categories.includes(c));
+      if (list.length === 0) return res.status(400).json({ error: "Deixe pelo menos uma categoria no ranking." });
+      sets.push("training_categories = ?");
+      params.push(JSON.stringify(list));
+    }
+    if (sets.length === 0) return res.status(400).json({ error: "Nada para salvar." });
+
+    await db.query(`UPDATE clubs SET ${sets.join(", ")} WHERE id = ?`, [...params, cid]);
+    const [rows] = await db.query("SELECT * FROM clubs WHERE id = ?", [cid]);
+    const s = readSettings(rows[0]);
+    res.json({ ask_handicap: s.ask_handicap, categories: s.saved_categories });
+  } catch (error) {
+    console.error("Erro ao salvar configuração do treino:", error);
+    res.status(500).json({ error: "Erro interno no servidor." });
+  }
 };
 
 // GET /api/admin/onboarding — checklist do que falta configurar

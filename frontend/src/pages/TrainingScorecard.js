@@ -69,6 +69,7 @@ function TrainingScorecard() {
   const [showHcModal, setShowHcModal] = useState(false);
   const [hcValues, setHcValues] = useState({});
   const [hcSaving, setHcSaving] = useState(false);
+  const [askHandicap, setAskHandicap] = useState(true);
   const [teeRules, setTeeRules] = useState([]);
   const [syncStatus, setSyncStatus] = useState({ online: true, pending: 0, syncing: false });
 
@@ -224,6 +225,8 @@ function TrainingScorecard() {
 
       setGroupStatus(status);
       setPlayers(groupData.data.players || []);
+      // Admin do clube pode desligar o pedido de handicap (2026-12-15).
+      setAskHandicap(groupData.data.ask_handicap !== false);
 
       // Grupo finalizado: libera o slot — DailyTraining já pode criar novo treino
       if (status === 'finalizado') {
@@ -369,6 +372,8 @@ function TrainingScorecard() {
   // Passo 1: INICIAR TREINO abre o modal de handicaps com os atletas da sala
   const openHandicapModal = () => {
     if (!isCreator) return;
+    // Clube sem handicap: começa direto, sem modal.
+    if (!askHandicap) { handleStartTraining({ skipHandicaps: true }); return; }
     const initial = {};
     players.forEach(p => {
       initial[p.id] = p.handicap > 0 ? String(p.handicap) : '';
@@ -378,10 +383,10 @@ function TrainingScorecard() {
   };
 
   // Passo 2: confirma handicaps -> salva -> inicia o treino
-  const handleStartTraining = async () => {
+  const handleStartTraining = async ({ skipHandicaps = false } = {}) => {
     if (!isCreator || hcSaving) return;
 
-    for (const p of players) {
+    if (!skipHandicaps) for (const p of players) {
       const v = hcValues[p.id];
       if (v === '' || v === undefined || isNaN(parseFloat(v))) {
         alert(`Por favor, insira o handicap de ${p.name}`);
@@ -391,10 +396,12 @@ function TrainingScorecard() {
 
     setHcSaving(true);
     try {
-      await api.post('/training/save-handicaps', {
-        group_id: Number(groupId),
-        players_data: players.map(p => ({ user_id: p.id, handicap: parseFloat(hcValues[p.id]) })),
-      });
+      if (!skipHandicaps) {
+        await api.post('/training/save-handicaps', {
+          group_id: Number(groupId),
+          players_data: players.map(p => ({ user_id: p.id, handicap: parseFloat(hcValues[p.id]) })),
+        });
+      }
       await api.post('/training/start', { group_id: Number(groupId) });
       setShowHcModal(false);
       setGroupStatus('ativo');
@@ -870,7 +877,7 @@ function TrainingScorecard() {
                   VOLTAR
                 </button>
                 <button
-                  onClick={handleStartTraining}
+                  onClick={() => handleStartTraining()}
                   disabled={hcSaving}
                   style={{ flex: 2, padding: '14px', backgroundColor: hcSaving ? theme.cardLight : accent, color: hcSaving ? theme.textMuted : '#000', border: 'none', borderRadius: '8px', cursor: hcSaving ? 'wait' : 'pointer', fontWeight: '800' }}
                 >
@@ -1120,7 +1127,7 @@ function TrainingScorecard() {
               key={p.id}
               id={p.id}
               name={p.name}
-              detail={p.handicap !== null && p.handicap !== undefined && p.handicap !== '' ? <span>HCP {p.handicap}</span> : null}
+              detail={askHandicap && p.handicap !== null && p.handicap !== undefined && p.handicap !== '' ? <span>HCP {p.handicap}</span> : null}
               toPar={grossToPar(p.id)}
               totalText="no total"
               strokes={scores[`${p.id}-${currentHole}`] || (isCreator ? (currentHoleData.par || 4) : undefined)}

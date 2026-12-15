@@ -5,6 +5,7 @@
 const crypto        = require("crypto");
 const db            = require("../db");
 const socketService = require("../services/socketService");
+const { readSettings } = require("../utils/trainingSettings");
 
 function generateCode(len = 3) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -251,7 +252,10 @@ exports.getTableDetails = async (req, res) => {
       [groupId],
     );
 
-    res.json({ ...groups[0], players: participants });
+    // Configuração do clube (2026-12-15): o marcador só vê o modal de handicap
+    // se o admin pediu.
+    const { ask_handicap } = readSettings(req.club);
+    res.json({ ...groups[0], players: participants, ask_handicap });
   } catch (error) {
     console.error("Erro ao buscar mesa:", error);
     res.status(500).json({ error: "Erro interno no servidor." });
@@ -769,7 +773,9 @@ exports.getDailyRanking = async (req, res) => {
       return { ...r, training_label };
     });
 
-    res.json({ ranking: labeledRanking, hole_scores: holeScores, holesData });
+    // Abas do ranking escolhidas pelo admin do clube (2026-12-15).
+    const { categories } = readSettings(req.club);
+    res.json({ ranking: labeledRanking, hole_scores: holeScores, holesData, categories });
   } catch (error) {
     console.error("Erro ao buscar ranking diário:", error);
     res.status(500).json({ error: "Erro interno no servidor." });

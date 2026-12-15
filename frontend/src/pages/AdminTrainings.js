@@ -9,6 +9,7 @@ import { downloadFile } from "../services/download";
 import { getUser } from "../services/authStorage";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import AdminNavMenu from "../components/AdminNavMenu";
+import TrainingSettingsCard from "../components/TrainingSettingsCard";
 import { LuCalendarDays, LuUsers, LuMapPin, LuPencilLine, LuTrophy, LuFileSpreadsheet, LuTriangleAlert } from "react-icons/lu";
 
 // Formata "YYYY-MM-DD" → "DD/MM/YYYY" (fonte do backend ja normalizada BRT
@@ -145,6 +146,8 @@ export default function AdminTrainings() {
             Treinos do clube agrupados por data (últimos 180 dias).
           </p>
         </div>
+
+        <TrainingSettingsCard />
 
         {alertas.length > 0 && (
           <section aria-label="Precisa da sua atenção" style={{ backgroundColor: theme.card, border: "1px solid #fbbf24", borderRadius: 14, padding: 18, marginBottom: 20, display: "flex", flexDirection: "column", gap: 4 }}>

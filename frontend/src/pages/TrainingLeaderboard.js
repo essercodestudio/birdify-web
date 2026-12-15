@@ -75,15 +75,19 @@ function TrainingLeaderboard() {
   // com treinos finalizados não é "ao vivo".
   const isLiveDay = data.ranking.some(r => r.group_status === 'ativo');
 
-  // ABSOLUTO + as 9 categorias completas do torneio (sempre visíveis)
-  const tabs = ['ABSOLUTO', ...TOURNAMENT_CATEGORIES];
-  const isNetTab = activeTab !== 'ABSOLUTO' && isNetCategory(activeTab);
+  // Abas escolhidas pelo admin do clube (2026-12-15). Backend antigo sem o
+  // campo → ABSOLUTO + as 9 categorias do torneio, como antes.
+  const tabs = Array.isArray(data.categories) && data.categories.length > 0
+    ? data.categories
+    : ['ABSOLUTO', ...TOURNAMENT_CATEGORIES];
+  const currentTab = tabs.includes(activeTab) ? activeTab : tabs[0];
+  const isNetTab = currentTab !== 'ABSOLUTO' && isNetCategory(currentTab);
 
   const netOf = (p) => (p.score_to_par || 0) - (parseFloat(p.handicap) || 0);
 
   const getFiltered = () => {
     let list = [...data.ranking];
-    if (activeTab !== 'ABSOLUTO') list = applyCategoryFilter(list, activeTab);
+    if (currentTab !== 'ABSOLUTO') list = applyCategoryFilter(list, currentTab);
     return list.sort((a, b) => {
       const hA = a.holes_played || 0, hB = b.holes_played || 0;
       if (hA === 0 && hB === 0) return (a.name || '').localeCompare(b.name || '');
@@ -238,7 +242,7 @@ function TrainingLeaderboard() {
 
       <div style={{ ...styles.tabs, overflowX: 'auto', paddingBottom: '4px' }}>
         {tabs.map(tab => (
-          <button key={tab} onClick={() => setActiveTab(tab)} style={{ ...styles.tabBtn(activeTab === tab), flex: 'none', padding: '11px 16px', whiteSpace: 'nowrap' }}>
+          <button key={tab} onClick={() => setActiveTab(tab)} style={{ ...styles.tabBtn(currentTab === tab), flex: 'none', padding: '11px 16px', whiteSpace: 'nowrap' }}>
             {tab}
           </button>
         ))}

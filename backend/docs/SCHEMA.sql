@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS clubs (
   secondary_color   VARCHAR(7)   NULL,
   favicon_url       VARCHAR(500) NULL,
   updated_at        TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+  -- migration 2026_12_15_clubs_training_settings (config do treino do dia)
+  training_ask_handicap TINYINT(1) NOT NULL DEFAULT 1,  -- 1 = marcador informa handicap antes de começar
+  training_categories   JSON NULL,                     -- abas do ranking do dia; NULL = padrão
   UNIQUE KEY uk_clubs_domain (domain)
 );
 
