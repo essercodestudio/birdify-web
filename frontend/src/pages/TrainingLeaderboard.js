@@ -23,6 +23,7 @@ function TrainingLeaderboard() {
   const [activeTab, setActiveTab]     = useState('ABSOLUTO');
   const [expandedKey, setExpandedKey] = useState(null);
   const [shareToast, setShareToast]   = useState(false);
+  const [loadError, setLoadError]     = useState(false);
 
   const handleShare = async () => {
     // returnGroupId presente → âncora o grupo do próprio scorecard.
@@ -47,9 +48,17 @@ function TrainingLeaderboard() {
     try {
       // Ranking do dia é um só (2026-12-02): sem "ao vivo" x "oficial".
       const res = await api.get('/training/ranking/daily');
-      setData(res.data);
+      const d = res.data && typeof res.data === 'object' ? res.data : {};
+      setData({
+        ...d,
+        ranking: Array.isArray(d.ranking) ? d.ranking : [],
+        hole_scores: Array.isArray(d.hole_scores) ? d.hole_scores : [],
+        holesData: Array.isArray(d.holesData) ? d.holesData : [],
+      });
+      setLoadError(false);
     } catch (err) {
       console.error('Erro ao buscar ranking diário:', err);
+      setLoadError(true);
     }
   }, []);
 
@@ -87,7 +96,7 @@ function TrainingLeaderboard() {
 
   const getFiltered = () => {
     let list = [...data.ranking];
-    if (currentTab !== 'ABSOLUTO') list = applyCategoryFilter(list, currentTab);
+    if (currentTab !== 'ABSOLUTO') list = applyCategoryFilter(list, currentTab, tabs);
     return list.sort((a, b) => {
       const hA = a.holes_played || 0, hB = b.holes_played || 0;
       if (hA === 0 && hB === 0) return (a.name || '').localeCompare(b.name || '');
@@ -259,7 +268,15 @@ function TrainingLeaderboard() {
 
         {displayed.length === 0 && (
           <div style={{ padding: '40px', textAlign: 'center', color: theme.textMuted, fontSize: '14px' }}>
-            {data.ranking.length === 0 ? 'Nenhum treino registrado hoje.' : 'Nenhum jogador nesta categoria.'}
+            {loadError && data.ranking.length === 0 ? (
+              <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                Não foi possível carregar o ranking. Confira a internet.
+                <button type="button" onClick={fetchRanking}
+                  style={{ minHeight: 40, padding: '0 16px', borderRadius: 10, border: 'none', backgroundColor: accent, color: '#052e16', fontWeight: 700, cursor: 'pointer' }}>
+                  Tentar de novo
+                </button>
+              </span>
+            ) : data.ranking.length === 0 ? 'Nenhum treino registrado hoje.' : 'Nenhum jogador nesta categoria.'}
           </div>
         )}
 

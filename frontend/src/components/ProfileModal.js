@@ -9,7 +9,7 @@
 //   <ProfileModal isOpen={open} onClose={() => setOpen(false)}
 //                 onProfileChange={(next) => setProfile(next)} />
 import React, { useState, useEffect } from "react";
-import api from "../services/api";
+import api, { friendlyMessage } from "../services/api";
 import { getUser, updateUser } from "../services/authStorage";
 import Cropper from "react-easy-crop";
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
@@ -139,11 +139,12 @@ export default function ProfileModal({ isOpen, onClose, onProfileChange }) {
       const blob = await buildCroppedBlob(cropSrc, cropAreaPx);
       const fd = new FormData();
       fd.append("photo", blob, "avatar.jpg");
-      const res = await api.post("/users/me/photo", fd);
+      // Foto no 4G pode passar de 10 s: prazo maior só para o upload.
+      const res = await api.post("/users/me/photo", fd, { timeout: 45000 });
       applyProfileChange({ ...profile, profile_photo_url: res.data.url });
       setCropSrc(null);
     } catch (err) {
-      setMsg(err.response?.data?.error || err.message || "Erro ao enviar a foto.");
+      setMsg(friendlyMessage(err, "Não foi possível enviar a foto."));
     } finally {
       setUploading(false);
     }

@@ -28,13 +28,22 @@ function registerValidSW(swUrl, config) {
   navigator.serviceWorker
     .register(swUrl)
     .then((registration) => {
+      // O app fica aberto horas no campo: procura versão nova ao voltar para ele
+      // e a cada 30 min. Versão que já estava esperando → avisa na hora.
+      const check = () => registration.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+      });
+      setInterval(check, 30 * 60 * 1000);
+      if (registration.waiting && navigator.serviceWorker.controller && config && config.onUpdate) {
+        config.onUpdate(registration);
+      }
       registration.onupdatefound = () => {
         const installingWorker = registration.installing;
         if (installingWorker == null) return;
         installingWorker.onstatechange = () => {
           if (installingWorker.state === 'installed') {
             if (navigator.serviceWorker.controller) {
-              console.log('Nova atualização disponível. Feche as abas para atualizar.');
               if (config && config.onUpdate) config.onUpdate(registration);
             } else {
               console.log('Conteúdo em cache para uso offline.');

@@ -202,8 +202,13 @@ exports.getMe = async (req, res) => {
 
     const isPlatform = await isPlatformAdmin(req.user.id);
 
+    // Dados atuais da conta (2026-12-15): o front atualiza o que guardou no
+    // login — promovido/rebaixado ou nome trocado vale sem sair e entrar.
+    const [[u]] = await db.query("SELECT id, name, role FROM users WHERE id = ?", [req.user.id]);
+    const me = u ? { id: u.id, name: u.name, role: u.role } : null;
+
     if (req.user.role !== "ADMIN" || !clubId) {
-      return res.json({ isAdminOfCurrentClub: false, isPlatformAdmin: isPlatform, club: clubInfo, admin_of: adminOf });
+      return res.json({ isAdminOfCurrentClub: false, isPlatformAdmin: isPlatform, club: clubInfo, admin_of: adminOf, me });
     }
 
     // Super Admin entra no painel de qualquer clube (2026-12-05).
@@ -213,6 +218,7 @@ exports.getMe = async (req, res) => {
       isPlatformAdmin: isPlatform,
       club: clubInfo,
       admin_of: adminOf,
+      me,
     });
   } catch (error) {
     console.error("Erro em GET /admin/me:", error);

@@ -1,6 +1,7 @@
 // frontend/src/pages/Login.js
 import React, { useState, useContext } from "react"; // 1. Adicionado useContext
-import api from "../services/api";
+import api, { friendlyMessage } from "../services/api";
+import syncService from "../services/syncService";
 import { setSession } from "../services/authStorage";
 import { useNavigate, Link } from "react-router-dom";
 import { LuEye, LuEyeOff } from "react-icons/lu";
@@ -15,7 +16,12 @@ function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [keepConnected, setKeepConnected] = useState(true);
-  const [error, setError] = useState("");
+  // Veio de sessão expirada (2026-12-15): explica e tranquiliza sobre as tacadas.
+  const [error, setError] = useState(() =>
+    new URLSearchParams(window.location.search).get("sessao") === "expirada"
+      ? "Sua sessão expirou. Entre de novo — as tacadas marcadas sem internet continuam guardadas."
+      : "");
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const { refresh: refreshAdminMembership } = useAdminMembership();
 
@@ -36,7 +42,9 @@ function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setError("");
+    setSubmitting(true);
     try {
       const response = await api.post("/auth/login", {
         email: email,
@@ -54,12 +62,12 @@ function Login() {
       // Super Admin entrando por admin.birdify.com.br vai direto pro painel da plataforma.
       if (user?.is_platform_admin && isPlatformHost()) navigate("/plataforma");
       else navigate(isAdminHere ? "/dashboard" : "/");
+      // Tacadas que ficaram na fila enquanto a sessão estava expirada.
+      syncService.flush();
     } catch (err) {
-      setError(
-        err.response
-          ? err.response.data.message
-          : "Erro ao conectar com o servidor."
-      );
+      setError(friendlyMessage(err, "Não foi possível entrar. Tente de novo."));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -235,8 +243,8 @@ function Login() {
             Manter conectado
           </label>
 
-          <button type="submit" style={styles.button}>
-            ENTRAR NO SISTEMA
+          <button type="submit" style={{ ...styles.button, opacity: submitting ? 0.7 : 1 }} disabled={submitting} aria-busy={submitting}>
+            {submitting ? "Entrando..." : "ENTRAR NO SISTEMA"}
           </button>
         </form>
 

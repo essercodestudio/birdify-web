@@ -4,6 +4,7 @@
 // um indicador "Aguardando Conexão".
 
 import api from './api';
+import { getUser, getToken } from './authStorage';
 
 const QUEUE_KEY = 'birdify_sync_queue';
 const STATUS = {
@@ -11,9 +12,27 @@ const STATUS = {
   SYNCING: 'sincronizando',
   SYNCED: 'sincronizado',
   FAILED: 'falhou',
+  // Recusa definitiva do servidor (2026-12-15): ex. 409 treino já encerrado,
+  // 403 sem permissão. Não conta como pendente, não bloqueia finalizar e não
+  // é reenviado — antes ficava "Sincronizando" para sempre e travava a
+  // finalização de qualquer partida seguinte no mesmo aparelho.
+  REJECTED: 'recusado',
 };
 
-const listeners = new Set();
+// 4xx que não adianta repetir. 401 (sessão expirou), 408 e 429 continuam
+// pendentes: o envio volta a valer depois do login / da espera.
+const isDefinitiveRejection = (status) =>
+  status >= 400 && status < 500 && ![401, 408, 429].includes(status);
+
+// Fila é do aparelho, mas cada item pertence a quem marcou. Outro usuário
+// logado no mesmo aparelho não herda nem reenvia tacadas alheias.
+const currentUserId = () => {
+  try { return getUser()?.id ?? null; } catch { return null; }
+};
+const isMine = (item) => item.userId == null || currentUserId() == null || Number(item.userId) === Number(currentUserId());
+const isOpen = (item) => item.status === STATUS.PENDING || item.status === STATUS.SYNCING || item.status === STATUS.FAILED;
+
+const listeners = new Set(); // { cb, filter }
 let flushing = false;
 
 const safeParse = (raw, fallback) => {
@@ -23,32 +42,56 @@ const safeParse = (raw, fallback) => {
 const readQueue = () => safeParse(localStorage.getItem(QUEUE_KEY), []);
 
 const writeQueue = (queue) => {
-  localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+  } catch (e) {
+    // Armazenamento cheio: tenta liberar espaço com o que já foi enviado.
+    try {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(queue.filter((i) => i.status !== STATUS.SYNCED && i.status !== STATUS.REJECTED)));
+    } catch (_) { console.error('syncService: não foi possível gravar a fila', e); }
+  }
   notify();
 };
 
+// Nova tentativa automática (2026-12-15): sinal ruim (timeout) ou erro 5xx
+// deixavam a tacada "sincronizando" até o jogador mexer em algo. Agora tenta
+// de novo em 5 s, 15 s, 30 s, 60 s... enquanto houver pendência.
+const RETRY_DELAYS = [5000, 15000, 30000, 60000];
+let retryTimer = null;
+let retryAttempt = 0;
+const scheduleRetry = () => {
+  if (retryTimer) return;
+  const hasOpen = readQueue().some((i) => isMine(i) && (i.status === STATUS.PENDING || i.status === STATUS.FAILED));
+  if (!hasOpen) { retryAttempt = 0; return; }
+  const delay = RETRY_DELAYS[Math.min(retryAttempt, RETRY_DELAYS.length - 1)];
+  retryAttempt += 1;
+  retryTimer = setTimeout(() => { retryTimer = null; flush(); }, delay);
+};
+
 const notify = () => {
-  const snapshot = getStatus();
-  listeners.forEach((cb) => {
-    try { cb(snapshot); } catch (e) { console.error('syncService listener error', e); }
+  listeners.forEach((l) => {
+    try { l.cb(getStatus(l.filter)); } catch (e) { console.error('syncService listener error', e); }
   });
 };
 
 const isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine);
 
-export const getStatus = () => {
-  const queue = readQueue();
+// `filter` opcional limita a contagem a uma partida (ex.: só os itens deste
+// treino). Sem filtro: tudo do usuário atual.
+export const getStatus = (filter) => {
+  const mine = readQueue().filter((i) => isMine(i) && (!filter || filter(i)));
   return {
     online: isOnline(),
-    pending: queue.filter((i) => i.status === STATUS.PENDING || i.status === STATUS.FAILED).length,
-    syncing: queue.some((i) => i.status === STATUS.SYNCING),
+    pending: mine.filter((i) => i.status === STATUS.PENDING || i.status === STATUS.FAILED).length,
+    syncing: mine.some((i) => i.status === STATUS.SYNCING),
   };
 };
 
-export const subscribe = (cb) => {
-  listeners.add(cb);
-  cb(getStatus());
-  return () => listeners.delete(cb);
+export const subscribe = (cb, filter) => {
+  const l = { cb, filter };
+  listeners.add(l);
+  cb(getStatus(filter));
+  return () => listeners.delete(l);
 };
 
 // Retorna todos os itens ainda não confirmados pelo servidor (PENDING, SYNCING, FAILED),
@@ -56,10 +99,7 @@ export const subscribe = (cb) => {
 // dos scores locais em cima do que veio do servidor no fetchData — evita que um refresh
 // ou refetch (ex: socket dispara reload) apague tacadas marcadas offline.
 export const getPendingItems = (filter) => {
-  const queue = readQueue();
-  const pending = queue.filter((i) =>
-    i.status === STATUS.PENDING || i.status === STATUS.SYNCING || i.status === STATUS.FAILED
-  );
+  const pending = readQueue().filter((i) => isOpen(i) && isMine(i));
   return filter ? pending.filter(filter) : pending;
 };
 
@@ -82,6 +122,7 @@ export const enqueue = ({ endpoint, payload, dedupKey }) => {
     endpoint,
     payload,
     dedupKey: dedupKey || null,
+    userId: currentUserId(),
     status: STATUS.PENDING,
     retries: 0,
     createdAt: Date.now(),
@@ -97,6 +138,10 @@ export const enqueue = ({ endpoint, payload, dedupKey }) => {
 export const flush = async () => {
   if (flushing) return;
   if (!isOnline()) return;
+  // Sem sessão não envia: o 401 levaria ao login em loop. A fila espera o
+  // jogador entrar de novo (Login chama flush depois de entrar).
+  if (!getToken()) return;
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
 
   flushing = true;
   notify();
@@ -107,7 +152,8 @@ export const flush = async () => {
 
     for (let i = 0; i < queue.length; i++) {
       const item = queue[i];
-      if (item.status === STATUS.SYNCED) continue;
+      if (item.status === STATUS.SYNCED || item.status === STATUS.REJECTED) continue;
+      if (!isMine(item)) continue; // fica guardado até o dono entrar de novo
 
       queue[i] = { ...item, status: STATUS.SYNCING };
       writeQueue(queue);
@@ -137,21 +183,32 @@ export const flush = async () => {
         if (idx !== -1) {
           queue[idx] = { ...queue[idx], status: STATUS.SYNCED, syncedAt: Date.now() };
           dirty = true;
+          retryAttempt = 0;
         }
       } catch (err) {
         queue = readQueue();
         const idx = queue.findIndex((q) => q.id === item.id);
         if (idx !== -1) {
           const isNetworkError = !err.response;
+          const code = err.response?.status;
+          const rejected = !isNetworkError && isDefinitiveRejection(code);
           queue[idx] = {
             ...queue[idx],
-            status: isNetworkError ? STATUS.PENDING : STATUS.FAILED,
+            status: isNetworkError || code === 401 || code === 408 || code === 429
+              ? STATUS.PENDING
+              : rejected ? STATUS.REJECTED : STATUS.FAILED,
+            rejectedAt: rejected ? Date.now() : undefined,
             retries: (queue[idx].retries || 0) + 1,
             lastError: err.response?.data?.message || err.message,
           };
           writeQueue(queue);
+          // A tela da partida escuta e recarrega (ex.: treino cancelado ou
+          // torneio encerrado enquanto o aparelho estava sem socket).
+          if (rejected && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('birdify:sync-rejected', { detail: queue[idx] }));
+          }
         }
-        if (!isOnline() || !err.response) break;
+        if (!isOnline() || !err.response || err.response.status === 401) break;
       }
     }
 
@@ -160,6 +217,7 @@ export const flush = async () => {
   } finally {
     flushing = false;
     notify();
+    scheduleRetry();
   }
 };
 
@@ -167,8 +225,11 @@ export const flush = async () => {
 // para debug; sem isso a fila cresceria indefinidamente).
 const pruneSynced = () => {
   const cutoff = Date.now() - 30_000;
+  const rejectedCutoff = Date.now() - 24 * 60 * 60 * 1000; // recusados: guarda 1 dia para diagnóstico
   const queue = readQueue();
-  const next = queue.filter((i) => !(i.status === STATUS.SYNCED && i.syncedAt && i.syncedAt < cutoff));
+  const next = queue.filter((i) =>
+    !(i.status === STATUS.SYNCED && i.syncedAt && i.syncedAt < cutoff) &&
+    !(i.status === STATUS.REJECTED && (!i.rejectedAt || i.rejectedAt < rejectedCutoff)));
   if (next.length !== queue.length) writeQueue(next);
 };
 
@@ -178,8 +239,12 @@ export const bootstrap = () => {
   if (bootstrapped || typeof window === 'undefined') return;
   bootstrapped = true;
 
-  window.addEventListener('online', () => { flush(); });
+  window.addEventListener('online', () => { retryAttempt = 0; flush(); });
   window.addEventListener('offline', () => { notify(); });
+  // Voltou para o app (tela desbloqueada): tenta enviar o que ficou.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') flush();
+  });
   // Tenta drenar ao iniciar — útil quando o app abre após F5 com pendências
   if (isOnline()) flush();
 };

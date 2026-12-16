@@ -43,7 +43,13 @@ function TrainingRankingPublic() {
   const fetchRanking = useCallback(async () => {
     try {
       const res = await api.get('/training/ranking/daily/public');
-      setData(res.data);
+      const d = res.data && typeof res.data === 'object' ? res.data : {};
+      setData({
+        ...d,
+        ranking: Array.isArray(d.ranking) ? d.ranking : [],
+        hole_scores: Array.isArray(d.hole_scores) ? d.hole_scores : [],
+        holesData: Array.isArray(d.holesData) ? d.holesData : [],
+      });
       setError(null);
     } catch (err) {
       console.error('Erro ao buscar ranking público:', err);
@@ -249,8 +255,12 @@ function TrainingRankingPublic() {
       )}
 
       {error && (
-        <div style={{ padding: '20px', textAlign: 'center', color: theme.danger, fontSize: '13px' }}>
+        <div style={{ padding: '20px', textAlign: 'center', color: theme.dangerText, fontSize: '14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
           {error}
+          <button type="button" onClick={fetchRanking}
+            style={{ minHeight: 40, padding: '0 16px', borderRadius: 10, border: 'none', backgroundColor: accent, color: '#052e16', fontWeight: 700, cursor: 'pointer' }}>
+            Tentar de novo
+          </button>
         </div>
       )}
 

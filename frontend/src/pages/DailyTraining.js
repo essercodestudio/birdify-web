@@ -1,14 +1,22 @@
 import React, { useState, useContext, useEffect, useCallback, useRef } from 'react';
 import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { getUser } from '../services/authStorage';
 import { ThemeContext } from '../App';
-import { LuArrowLeft, LuTrophy, LuClock, LuCrown, LuPlay } from 'react-icons/lu';
+import { LuArrowLeft, LuTrophy, LuClock, LuCrown, LuPlay, LuInfo, LuX } from 'react-icons/lu';
 import BackButton from '../components/BackButton';
 
 function DailyTraining() {
   const navigate   = useNavigate();
+  const location   = useLocation();
+  // Aviso vindo do scorecard (treino cancelado, removido…) — 2026-12-15.
+  const [notice, setNotice] = useState(location.state?.notice || null);
+  // Limpa o aviso do histórico: F5 nesta tela não repete a mensagem.
+  useEffect(() => {
+    if (location.state?.notice) navigate(location.pathname, { replace: true, state: null });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const clubTheme  = useContext(ThemeContext);
   const loggedUser = getUser();
 
@@ -23,7 +31,7 @@ function DailyTraining() {
   // Pré-popula somente se status não for 'finalizado' — evita botão "Continuar" para treino morto.
   // Se status for 'finalizado' ou desconhecido, mostra "Verificando..." até o banco confirmar.
   const _stored   = JSON.parse(localStorage.getItem('activeTrainingGroup') || 'null');
-  const _preGroup = (_stored?.id && _stored?.status !== 'finalizado')
+  const _preGroup = (_stored?.id && (_stored?.status === 'aguardando' || _stored?.status === 'ativo'))
     ? { group_id: _stored.id, status: _stored.status || 'aguardando' }
     : null;
   const [currentGroup, setCurrentGroup]       = useState(_preGroup);
@@ -71,7 +79,7 @@ function DailyTraining() {
     try {
       const uid = loggedUser?.id;
       const res = await api.get(`/training/lobbies${uid ? `?user_id=${uid}` : ''}`);
-      setLobbies(res.data || []);
+      setLobbies(Array.isArray(res.data) ? res.data : []);
       setLobbiesError(false);
     } catch {
       setLobbiesError(true);
@@ -261,6 +269,17 @@ function DailyTraining() {
           <BackButton fallback="/" />
           <span style={s.pageTitle}>Treino do Dia</span>
         </div>
+
+        {notice && (
+          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 8px 10px 14px', marginBottom: 14, borderRadius: 12, backgroundColor: theme.card, border: `1px solid ${theme.cardLight}`, color: theme.textMain, fontSize: 14, textAlign: 'left' }}>
+            <LuInfo size={18} aria-hidden style={{ flex: 'none', color: theme.textMuted }} />
+            <span style={{ flex: 1 }}>{notice}</span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Fechar aviso"
+              style={{ flex: 'none', width: 36, height: 36, border: 'none', borderRadius: 8, backgroundColor: 'transparent', color: theme.textMuted, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <LuX size={16} aria-hidden />
+            </button>
+          </div>
+        )}
 
         {/* Ranking CTA */}
         <button

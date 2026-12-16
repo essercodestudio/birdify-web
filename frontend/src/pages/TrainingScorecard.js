@@ -7,7 +7,7 @@ import { getIncompleteEntries, formatIncompleteSummary } from '../utils/scoreCom
 import { getUser } from '../services/authStorage';
 import { socket } from '../services/socket';
 import { useClub } from '../context/ClubContext';
-import { LuArrowLeft, LuTrophy, LuCopy, LuTrash2, LuLogOut, LuCircleCheck, LuCheck, LuPencil, LuEye, LuClipboardList } from 'react-icons/lu';
+import { LuArrowLeft, LuTrophy, LuCopy, LuTrash2, LuLogOut, LuCircleCheck, LuCheck, LuPencil, LuEye, LuClipboardList, LuTriangleAlert } from 'react-icons/lu';
 import ScorecardHeader from '../components/scorecard/ScorecardHeader';
 import HoleStrip from '../components/scorecard/HoleStrip';
 import HoleHero from '../components/scorecard/HoleHero';
@@ -43,6 +43,21 @@ function TrainingScorecard() {
 
   const sessionKey = groupId ? `birdify_viewed_hole_${groupId}` : null;
 
+  // Sai do treino e limpa tudo que faria a tela "voltar" para ele (2026-12-15).
+  // replace: o botão Voltar do navegador não reabre o treino encerrado.
+  // `notice` aparece no topo do Treino do dia (sem alert).
+  const leftRef = useRef(false);
+  const leaveTraining = useCallback((notice) => {
+    if (leftRef.current) return;
+    leftRef.current = true;
+    const saved = JSON.parse(localStorage.getItem('activeTrainingGroup') || 'null');
+    if (!saved || String(saved.id) === String(groupId)) localStorage.removeItem('activeTrainingGroup');
+    localStorage.removeItem(`training_snap_${groupId}`);
+    localStorage.removeItem(`training_hole_${groupId}`);
+    if (sessionKey) sessionStorage.removeItem(sessionKey);
+    navigate('/daily-training', { replace: true, state: notice ? { notice } : undefined });
+  }, [groupId, sessionKey, navigate]);
+
   const [group, setGroup]               = useState(null);
   const [players, setPlayers]           = useState([]);
   const [groupStatus, setGroupStatus]   = useState('aguardando');
@@ -70,6 +85,7 @@ function TrainingScorecard() {
   const [hcValues, setHcValues] = useState({});
   const [hcSaving, setHcSaving] = useState(false);
   const [askHandicap, setAskHandicap] = useState(true);
+  const [offlineMode, setOfflineMode] = useState(false);
   const [teeRules, setTeeRules] = useState([]);
   const [syncStatus, setSyncStatus] = useState({ online: true, pending: 0, syncing: false });
 
@@ -77,6 +93,7 @@ function TrainingScorecard() {
   const saveTimers         = useRef({});
   // Ref estável para fetchData (evita stale closure nos listeners de socket)
   const fetchDataRef       = useRef(null);
+  const isCreatorRef       = useRef(false);
   // Previne duplo clique no botão Finalizar
   const isFinishingRef     = useRef(false);
   // Espelho do groupStatus para uso dentro de closures de socket (sem stale closure)
@@ -106,15 +123,23 @@ function TrainingScorecard() {
   // ── Hidratação do scorecard a partir do banco ──
   // Scores e holesData são sempre atualizados. currentHole só é calculado na montagem inicial
   // (holeInitializedRef) para não reagir a fetchData subsequentes disparados por socket.
-  const loadScorecardData = useCallback(async (savedGroup, allPlayers, scoresRaw) => {
+  const loadScorecardData = useCallback(async (savedGroup, allPlayers, scoresRaw, cachedCourse) => {
     // Sempre atualiza holesData e scores (fontes de verdade contínuas)
-    if (savedGroup.course_id) {
+    if (cachedCourse) {
+      // Sem sinal (2026-12-15): buracos guardados da última carga.
+      setHolesData(cachedCourse.holes || []);
+      if (cachedCourse.slotMap) setSlotMap(cachedCourse.slotMap);
+    } else if (savedGroup.course_id) {
       const [holesRes, mapRes] = await Promise.all([
         api.get(`/courses/${savedGroup.course_id}/holes`),
         api.get(`/courses/${savedGroup.course_id}/yard-slot-map`).catch(() => ({ data: null })),
       ]);
       setHolesData(holesRes.data);
       if (mapRes.data) setSlotMap(mapRes.data);
+      try {
+        localStorage.setItem(`training_course_${savedGroup.course_id}`,
+          JSON.stringify({ holes: holesRes.data, slotMap: mapRes.data || null }));
+      } catch (_) { /* sem espaço: segue sem cópia offline */ }
     }
 
     const scoresMap = {};
@@ -192,15 +217,27 @@ function TrainingScorecard() {
       // Grupo não encontrado (deletado ou expirado): limpa cache zombie e retorna ao lobby.
       // Erro de rede real cai no catch e mostra tela de retry.
       if (!groupData.data?.id) {
-        localStorage.removeItem('activeTrainingGroup');
-        localStorage.removeItem(`training_hole_${groupId}`);
-        navigate('/daily-training', { replace: true });
+        leaveTraining('Este treino não está mais disponível.');
         return;
       }
 
       setFetchError(false);
 
       const status = groupData.data.status || 'aguardando';
+
+      // Treino cancelado (F5, Voltar, favorito ou evento de socket perdido):
+      // nunca reabre o scorecard.
+      if (status === 'cancelado') {
+        leaveTraining('Este treino foi cancelado.');
+        return;
+      }
+      // Quem foi removido da sala (ou nunca esteve nela) não fica vendo a sala.
+      const me = getUser();
+      const participantes = groupData.data.players || [];
+      if (me && status !== 'finalizado' && !participantes.some(p => Number(p.id) === Number(me.id))) {
+        leaveTraining('Você não está mais neste treino.');
+        return;
+      }
 
       let savedGroup = JSON.parse(localStorage.getItem('activeTrainingGroup') || 'null');
       if (!savedGroup || savedGroup.id !== Number(groupId)) {
@@ -237,17 +274,54 @@ function TrainingScorecard() {
       if (status === 'ativo' || status === 'finalizado') {
         await loadScorecardData(savedGroup, groupData.data.players || [], scoresData.data);
       }
+      setOfflineMode(false);
+      // Cópia para abrir sem sinal (F5 ou app reaberto no meio da partida).
+      if (status === 'ativo') {
+        try {
+          localStorage.setItem(`training_snap_${groupId}`, JSON.stringify({
+            group: savedGroup, status, players: groupData.data.players || [],
+            ask_handicap: groupData.data.ask_handicap !== false, scores: scoresData.data,
+          }));
+        } catch (_) { /* sem espaço */ }
+      } else {
+        localStorage.removeItem(`training_snap_${groupId}`);
+      }
     } catch (err) {
+      const code = err.response?.status;
+      // Sem sinal e com cópia guardada: abre o cartão e segue marcando offline.
+      if (!err.response) {
+        try {
+          const snap = JSON.parse(localStorage.getItem(`training_snap_${groupId}`) || 'null');
+          const course = snap && JSON.parse(localStorage.getItem(`training_course_${snap.group.course_id}`) || 'null');
+          if (snap && course) {
+            const me = getUser();
+            setIsCreator(!!(me && Number(me.id) === Number(snap.group.creator_id)));
+            setGroup(snap.group);
+            setPlayers(snap.players);
+            setAskHandicap(snap.ask_handicap);
+            setGroupStatus(snap.status);
+            await loadScorecardData(snap.group, snap.players, snap.scores || [], course);
+            setFetchError(false);
+            setOfflineMode(true);
+            return;
+          }
+        } catch (_) { /* cópia inválida: cai na tela de erro */ }
+      }
+      if (code === 404 || code === 403) {
+        leaveTraining('Este treino não está mais disponível.');
+        return;
+      }
       console.error('Erro ao carregar treino:', err);
       setFetchError(true);
     } finally {
       setIsLoading(false);
     }
- }, [groupId, navigate, loadScorecardData]);
+ }, [groupId, loadScorecardData, leaveTraining]);
 
   // Mantém refs sempre atualizadas para uso dentro de listeners de socket
   useEffect(() => { fetchDataRef.current = fetchData; }, [fetchData]);
   useEffect(() => { groupStatusRef.current = groupStatus; }, [groupStatus]);
+  useEffect(() => { isCreatorRef.current = isCreator; }, [isCreator]);
 
   // Carga inicial
   useEffect(() => { fetchData(); }, [fetchData]);
@@ -277,8 +351,12 @@ function TrainingScorecard() {
     if (!socket.connected) socket.connect();
     socket.emit('join:training', groupId);
 
+    // Reconectou (celular bloqueado, rede caiu): entra de novo na sala e
+    // recarrega — eventos perdidos (cancelado, finalizado) não deixam tela velha.
     const onConnect = () => {
-      if (active) socket.emit('join:training', groupId);
+      if (!active) return;
+      socket.emit('join:training', groupId);
+      fetchDataRef.current?.();
     };
 
     const onScoreSaved = ({ user_id, hole_number, strokes, savedAt }) => {
@@ -298,8 +376,21 @@ function TrainingScorecard() {
     const onPlayerJoined = () => {
       if (!active) return;
       api.get(`/training/group/${groupId}`)
-        .then(res => { if (active) setPlayers(res.data.players || []); })
-        .catch(() => {});
+        .then(res => {
+          if (!active) return;
+          const list = res.data.players || [];
+          const me = getUser();
+          if (me && !list.some(p => Number(p.id) === Number(me.id))) {
+            leaveTraining('Você foi removido do treino.');
+            return;
+          }
+          setPlayers(list);
+        })
+        .catch((err) => {
+          // 403/404: a sala não é mais dele (removido) ou deixou de existir.
+          const code = err.response?.status;
+          if (code === 403 || code === 404) leaveTraining('Você foi removido do treino.');
+        });
     };
 
     const onStarted = () => {
@@ -323,11 +414,8 @@ function TrainingScorecard() {
     // este listener cobre os participantes que estão vendo o scorecard.
     const onCancelled = () => {
       if (!active) return;
-      localStorage.removeItem('activeTrainingGroup');
-      localStorage.removeItem(`training_hole_${groupId}`);
-      if (sessionKey) sessionStorage.removeItem(sessionKey);
-      alert('O criador cancelou este treino.');
-      navigate('/daily-training', { replace: true });
+      // Quem cancelou (inclusive em outra aba) não recebe o aviso.
+      leaveTraining(isCreatorRef.current ? null : 'O marcador cancelou este treino.');
     };
 
     socket.on('connect',                onConnect);
@@ -365,7 +453,35 @@ function TrainingScorecard() {
   // Inscreve no syncService pra alimentar o pill "Aguardando Conexão"
   useEffect(() => {
     syncService.bootstrap();
-    return syncService.subscribe(setSyncStatus);
+    // Só as tacadas DESTE treino contam para "sincronizando" e para liberar o finalizar.
+    return syncService.subscribe(setSyncStatus, (item) =>
+      item.endpoint === '/training/score' && Number(item.payload?.group_id) === Number(groupId));
+  }, [groupId]);
+
+  // Servidor recusou uma tacada deste treino (ex.: foi cancelado/encerrado em
+  // outro aparelho): recarrega para mostrar o estado real.
+  useEffect(() => {
+    const onRejected = (e) => {
+      const it = e.detail;
+      if (it?.endpoint === '/training/score' && Number(it.payload?.group_id) === Number(groupId)) {
+        fetchDataRef.current?.();
+      }
+    };
+    window.addEventListener('birdify:sync-rejected', onRejected);
+    return () => window.removeEventListener('birdify:sync-rejected', onRejected);
+  }, [groupId]);
+
+  // Voltou para o app (tela desbloqueada, troca de aba): confere o estado no
+  // servidor — evento de socket perdido nesse meio-tempo não deixa tela velha.
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') fetchDataRef.current?.(); };
+    const onOnline = () => fetchDataRef.current?.();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+    };
   }, []);
 
   // ── Ações do Lobby ──
@@ -428,10 +544,7 @@ function TrainingScorecard() {
       if (emAndamento) flushAllPendingTimers();
       const loggedUser = getUser();
       await api.post('/training/cancel', { group_id: Number(groupId), creator_id: loggedUser?.id });
-      localStorage.removeItem('activeTrainingGroup');
-      localStorage.removeItem(`training_hole_${groupId}`);
-      if (sessionKey) sessionStorage.removeItem(sessionKey);
-      navigate('/daily-training', { replace: true });
+      leaveTraining('Treino cancelado.');
     } catch (err) {
       alert(err.response?.data?.message || 'Erro ao cancelar treino.');
     }
@@ -542,8 +655,13 @@ function TrainingScorecard() {
     return n;
   };
 
+  // Ao abrir a conferência, só completa com par os buracos que alguém já
+  // marcou (os outros jogadores ficam com o par que estava na tela). Buraco em
+  // que ninguém tocou fica vazio — finalizar com só 9 buracos não inventa o 10º.
   const openSummary = () => {
-    fillParForHoles([...new Set([...playedHoles, currentHole])]);
+    const touched = [...new Set([...playedHoles, currentHole])].filter(h =>
+      players.some(p => Number(scores[`${p.id}-${h}`]) > 0));
+    fillParForHoles(touched);
     setShowSummary(true);
   };
 
@@ -620,14 +738,27 @@ function TrainingScorecard() {
   // treino/torneio de 9 buracos quando existirem.
   const expectedHoles = holesData.length > 0 ? holesData.length : 18;
   const incompleteEntries = getIncompleteEntries(players, scores, expectedHoles);
+  const hasAnyScore = Object.values(scores).some(v => Number(v) > 0);
+  // "10, 11, 12, 13" → "10 a 13" (lista curta no aviso de percurso incompleto)
+  const holeRanges = (list) => {
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      let j = i;
+      while (j + 1 < list.length && list[j + 1] === list[j] + 1) j++;
+      out.push(j > i ? `${list[i]} a ${list[j]}` : `${list[i]}`);
+      i = j;
+    }
+    return out.join(', ');
+  };
 
   const handleFinish = async () => {
     if (!isCreator || isFinishingRef.current) return;
     if (!navigator.onLine) { alert('Aguarde a conexão voltar para finalizar o treino.'); return; }
 
-    // Validação client-side de completude — feedback imediato sem hit backend
-    if (incompleteEntries.length > 0) {
-      alert(`Cartão incompleto — não pode ser finalizado.\n\n${formatIncompleteSummary(incompleteEntries)}`);
+    // Treino rápido (2026-12-15): percurso incompleto é permitido — o aviso e a
+    // confirmação ficam no modal de conferência. Só exige 1 buraco marcado.
+    if (!hasAnyScore) {
+      alert('Nenhum buraco foi marcado. Marque pelo menos um buraco ou cancele o treino.');
       return;
     }
 
@@ -647,7 +778,11 @@ function TrainingScorecard() {
 
       const loggedUser = getUser();
       try {
-        await api.post('/training/finish', { group_id: Number(groupId), creator_id: loggedUser?.id });
+        await api.post('/training/finish', {
+          group_id: Number(groupId),
+          creator_id: loggedUser?.id,
+          allow_incomplete: incompleteEntries.length > 0,
+        });
       } catch (err) {
         // Backend detectou incompletude (defense-in-depth): mostra o que faltou
         const data = err.response?.data;
@@ -661,6 +796,7 @@ function TrainingScorecard() {
       // Limpa localStorage e sessionStorage APÓS o backend confirmar o encerramento
       localStorage.removeItem('activeTrainingGroup');
       localStorage.removeItem(`training_hole_${groupId}`);
+      localStorage.removeItem(`training_snap_${groupId}`);
       sessionStorage.removeItem(sessionKey);
       setShowSummary(false);
       setGroupStatus('finalizado');
@@ -1017,10 +1153,23 @@ function TrainingScorecard() {
   const isHoleDone = (n) => players.length > 0 && players.every(p => Number(scores[`${p.id}-${n}`]) > 0);
   const prevHole = currentHole - 1 < 1 ? 18 : currentHole - 1;
   const nextHole = currentHole + 1 > 18 ? 1 : currentHole + 1;
+  // FASE 2 só com o treino em andamento. Qualquer outro estado (ex.: cancelado
+  // enquanto a tela recarrega) nunca mostra o scorecard editável.
+  if (groupStatus !== 'ativo') return (
+    <div style={{ backgroundColor: theme.bg, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ color: theme.textMuted, fontSize: '14px' }}>Carregando treino...</div>
+    </div>
+  );
+
   const isFinalStep = !isReviewMode && playedHoles.length >= 18;
 
   return (
     <div style={{ backgroundColor: theme.bg, minHeight: '100dvh', color: theme.textMain, textAlign: 'center' }}>
+      {offlineMode && (
+        <div role="status" style={{ padding: '8px 16px', backgroundColor: 'rgba(234,179,8,0.12)', borderBottom: `1px solid ${theme.gold}55`, color: theme.textMain, fontSize: 13, lineHeight: 1.4 }}>
+          Sem sinal: marcando no aparelho. As tacadas são enviadas quando a conexão voltar.
+        </div>
+      )}
       {/* Modal de Conferência */}
       {showSummary && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(2,6,23,0.93)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
@@ -1047,26 +1196,35 @@ function TrainingScorecard() {
             {isCreator && (() => {
               const hasPending = syncStatus.pending > 0 || syncStatus.syncing;
               const hasIncomplete = incompleteEntries.length > 0;
-              const blocked = isFinishing || hasPending || hasIncomplete;
+              const blocked = isFinishing || hasPending || !hasAnyScore;
               return (
                 <>
                   {hasIncomplete && (
-                    <div style={{ marginTop: '18px', padding: '12px 14px', backgroundColor: 'rgba(239,68,68,0.10)', border: `1px solid ${theme.danger}55`, borderRadius: '8px', fontSize: '12px', color: theme.danger, textAlign: 'left' }}>
-                      <div style={{ fontWeight: 'bold', marginBottom: '6px', textAlign: 'center' }}>
-                        Cartão incompleto — faltam scores:
+                    <div role="alert" style={{ marginTop: '18px', padding: '14px', backgroundColor: 'rgba(234,179,8,0.10)', border: `1px solid ${theme.gold}66`, borderRadius: '10px', fontSize: '13px', color: theme.textMain, textAlign: 'left', lineHeight: 1.5 }}>
+                      <div style={{ fontWeight: 700, marginBottom: '4px', color: theme.gold, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <LuTriangleAlert size={16} aria-hidden /> Percurso não completado
+                      </div>
+                      <div style={{ color: theme.textSub }}>
+                        Nem todos os buracos foram jogados. Deseja mesmo finalizar o treino? Ele entra no ranking com os buracos marcados.
                       </div>
                       {incompleteEntries.map(m => (
-                        <div key={m.user_id} style={{ marginTop: '3px' }}>
-                          <strong>{m.name}:</strong> {m.missing_holes.length === 1 ? 'buraco' : 'buracos'} {m.missing_holes.join(', ')}
+                        <div key={m.user_id} style={{ marginTop: '6px', fontSize: '12px', color: theme.textMuted }}>
+                          <strong style={{ color: theme.textSub }}>{m.name}:</strong> sem {m.missing_holes.length === 1 ? 'o buraco' : 'os buracos'} {holeRanges(m.missing_holes)}
                         </div>
                       ))}
                     </div>
                   )}
-                  {hasPending && !hasIncomplete && (
+                  {hasPending && (
                     <div style={{ marginTop: '18px', padding: '10px 12px', backgroundColor: 'rgba(234,179,8,0.10)', border: `1px solid ${theme.gold}55`, borderRadius: '8px', fontSize: '12px', color: theme.gold, textAlign: 'center' }}>
                       {syncStatus.online
                         ? `Sincronizando ${syncStatus.pending} tacada(s) — aguarde o indicador zerar.`
                         : `${syncStatus.pending} tacada(s) sem envio — aguarde a conexão voltar.`}
+                    {syncStatus.online && !syncStatus.syncing && (
+                      <button type="button" onClick={() => syncService.flush()}
+                        style={{ display: 'block', margin: '8px auto 0', minHeight: 36, padding: '0 14px', borderRadius: 8, border: `1px solid ${theme.gold}88`, backgroundColor: 'transparent', color: theme.gold, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+                        Enviar agora
+                      </button>
+                    )}
                     </div>
                   )}
                   <button
@@ -1077,7 +1235,7 @@ function TrainingScorecard() {
                     {isFinishing ? 'Finalizando...' : (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <LuCheck size={16} />
-                        Confirmar e Encerrar Partida
+                        {hasIncomplete ? 'Finalizar mesmo assim' : 'Confirmar e Encerrar Partida'}
                       </span>
                     )}
                   </button>

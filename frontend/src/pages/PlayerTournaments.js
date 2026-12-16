@@ -61,7 +61,7 @@ export default function PlayerTournaments() {
     fetchTournaments(user.id);
   }, [user, fetchTournaments, navigate]);
 
-  const all = tournaments || [];
+  const all = Array.isArray(tournaments) ? tournaments : [];
   const lista = {
     abertos: all.filter((t) => t.status === "OPEN"),
     inscrito: all.filter((t) => t.status === "OPEN" && Number(t.is_subscribed) > 0),

@@ -348,7 +348,17 @@ app.get("/api/theme", (req, res) => {
   });
 });
 
+// Rota de API inexistente: JSON em português (antes vinha a página HTML do
+// Express, que o app não sabe mostrar) — 2026-12-15.
+app.use("/api", (req, res) => {
+  res.status(404).json({ error: "Recurso não encontrado.", message: "Recurso não encontrado." });
+});
+
 app.use((err, req, res, next) => {
+  // Corpo JSON malformado: erro do cliente (400), não do servidor (500).
+  if (err && err.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Dados enviados em formato inválido.", message: "Dados enviados em formato inválido." });
+  }
   // Upload recusado (tipo/tamanho): resposta clara em vez de 500.
   if (err instanceof multer.MulterError) {
     const msg = err.code === "LIMIT_FILE_SIZE" ? "Imagem muito grande (máx. 3 MB)." : "Upload inválido.";

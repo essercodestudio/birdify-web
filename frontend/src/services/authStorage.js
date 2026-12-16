@@ -37,4 +37,15 @@ export function clearSession() {
   sessionStorage.removeItem("token");
   sessionStorage.removeItem("user");
   sessionStorage.removeItem(KEEP_FLAG);
+  // Treino em aberto pertence ao usuário que saiu (2026-12-15): o próximo
+  // usuário no mesmo aparelho não herda a sala. A fila de tacadas offline fica
+  // (cada item tem dono e só é enviado quando ele entrar de novo).
+  try {
+    const t = JSON.parse(localStorage.getItem("activeTrainingGroup") || "null");
+    localStorage.removeItem("activeTrainingGroup");
+    if (t?.id) {
+      localStorage.removeItem(`training_hole_${t.id}`);
+      sessionStorage.removeItem(`birdify_viewed_hole_${t.id}`);
+    }
+  } catch (_) {}
 }

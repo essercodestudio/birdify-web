@@ -6,7 +6,7 @@ import syncService from "../services/syncService";
 import { getIncompleteEntries, formatIncompleteSummary } from "../utils/scoreCompleteness";
 import { formatDuplaFromPlayers } from "../utils/duplaName";
 import { useParams, useNavigate } from "react-router-dom";
-import { LuClipboardList, LuCheck, LuPencil, LuTriangleAlert } from "react-icons/lu";
+import { LuClipboardList, LuCheck, LuPencil, LuTriangleAlert, LuTrophy } from "react-icons/lu";
 import ScorecardHeader from "../components/scorecard/ScorecardHeader";
 import HoleStrip from "../components/scorecard/HoleStrip";
 import HoleHero from "../components/scorecard/HoleHero";
@@ -155,6 +155,10 @@ function Scorecard() {
   const [isReviewMode, setIsReviewMode] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [syncStatus, setSyncStatus] = useState({ online: true, pending: 0, syncing: false });
+  // 2026-12-15: torneio encerrado pelo admin → tela de encerrado (nunca o
+  // scorecard editável); erro de carga → tela com "Tentar novamente".
+  const [closedTournamentId, setClosedTournamentId] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   // Assinatura do cartão. null = nunca assinado. Objeto com invalidated_at != null
   // significa que admin ajustou score depois da assinatura → banner de alerta.
   const [signature, setSignature] = useState(null);
@@ -256,10 +260,12 @@ function Scorecard() {
       const savedGroup = JSON.parse(localStorage.getItem("activeGroup"));
 
       if (!savedGroup || savedGroup.id !== Number(groupId)) {
-        alert("Sessão inválida. Digite o código novamente.");
-        navigate("/");
+        // Partida já encerrada/limpa (ex.: Voltar do navegador): volta para a
+        // home sem alerta; a home mostra o estado real.
+        navigate("/", { replace: true });
         return;
       }
+      setLoadError(false);
       setGroup(savedGroup);
       setPlayedHoles([savedGroup.starting_hole]);
 
@@ -300,6 +306,12 @@ function Scorecard() {
       }
 
       const tourRes = await api.get(`/tournaments/${savedGroup.tournament_id}`);
+      if (tourRes.data?.status === 'concluido') {
+        localStorage.removeItem("activeGroup");
+        localStorage.removeItem(getStateKey());
+        setClosedTournamentId(savedGroup.tournament_id);
+        return;
+      }
       // Item 5 · commit 4: hidrata metadados multi-rodada + calcula round atual.
       // Se torneio single-round (total_rounds=1), setCurrentRound(1) preserva tudo.
       const tr = Number(tourRes.data.total_rounds || 1);
@@ -472,12 +484,13 @@ function Scorecard() {
       
     } catch (error) {
       console.error("Erro ao carregar dados", error);
-      // REGRA 4: Bloco catch apenas console.error, sem alert
+      // Sem alert: mostra tela com "Tentar novamente" (antes ficava em branco).
+      setLoadError(true);
     } finally {
       // REGRA 4: Finally sempre seta isLoading false
       setIsInitialLoading(false);
     }
-  }, [groupId, navigate, loadDraftFromLocalStorage, loadPersistedState]);
+  }, [groupId, navigate, loadDraftFromLocalStorage, loadPersistedState, getStateKey]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -510,8 +523,21 @@ function Scorecard() {
   // Inscreve no syncService para mostrar indicador "Aguardando Conexão"
   useEffect(() => {
     syncService.bootstrap();
-    return syncService.subscribe(setSyncStatus);
-  }, []);
+    // Só as tacadas DESTE torneio contam para "sincronizando" e para liberar a assinatura.
+    const tid = Number(JSON.parse(localStorage.getItem("activeGroup") || "null")?.tournament_id);
+    return syncService.subscribe(setSyncStatus, (item) =>
+      item.endpoint === "/scores/save" && Number(item.payload?.tournament_id) === tid);
+  }, [groupId]);
+
+  // Servidor recusou uma tacada deste torneio (ex.: encerrado pelo admin):
+  // recarrega para mostrar o estado real.
+  useEffect(() => {
+    const onRejected = (e) => {
+      if (e.detail?.endpoint === "/scores/save") fetchData();
+    };
+    window.addEventListener("birdify:sync-rejected", onRejected);
+    return () => window.removeEventListener("birdify:sync-rejected", onRejected);
+  }, [fetchData]);
 
   // Bloco D · hotfix 2026-08-29: switchRound REMOVIDO. Cada grupo pertence a
   // UMA rodada (tg.round_number), e o re-seeding pode colocar o jogador em
@@ -926,6 +952,38 @@ function Scorecard() {
     reviewBtn: { width: "100%", padding: "15px", backgroundColor: theme.cardLight, color: "white", fontSize: "18px", fontWeight: "bold", border: `2px solid ${theme.accent}`, borderRadius: "8px", cursor: "pointer", marginTop: "30px", marginBottom: "20px" },
   };
 
+  if (closedTournamentId) {
+    return (
+      <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 24, textAlign: "center" }}>
+        <LuTrophy size={32} color={theme.gold} aria-hidden />
+        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Torneio encerrado</h2>
+        <p style={{ margin: 0, color: theme.textMuted, fontSize: 14, maxWidth: 320, lineHeight: 1.5 }}>
+          A organização encerrou este torneio. As tacadas não podem mais ser alteradas.
+        </p>
+        <button type="button" onClick={() => navigate(`/leaderboard/${closedTournamentId}`, { replace: true })}
+          style={{ minHeight: 48, padding: "0 22px", borderRadius: 12, border: "none", backgroundColor: theme.accent, color: "#052e16", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
+          Ver resultado
+        </button>
+        <button type="button" onClick={() => navigate("/", { replace: true })}
+          style={{ minHeight: 44, padding: "0 18px", borderRadius: 10, border: `1px solid ${theme.cardLight}`, backgroundColor: "transparent", color: theme.textMain, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+          Ir para o início
+        </button>
+      </div>
+    );
+  }
+
+  if (loadError && players.length === 0) {
+    return (
+      <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 24, textAlign: "center" }}>
+        <p style={{ margin: 0, color: theme.textMuted, fontSize: 15 }}>Não foi possível carregar o cartão. Confira a internet.</p>
+        <button type="button" onClick={() => { setIsInitialLoading(true); fetchData(); }}
+          style={{ minHeight: 48, padding: "0 22px", borderRadius: 12, border: "none", backgroundColor: theme.accent, color: "#052e16", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
   // AJUSTE VISUAL: Remover texto de loading, mostrar container vazio com fundo
   if (isInitialLoading || !group) {
     return <div style={{ backgroundColor: theme.bg, minHeight: "100vh" }} />;
@@ -991,6 +1049,12 @@ function Scorecard() {
             {syncStatus.online
               ? `Sincronizando ${syncStatus.pending} tacada(s) — aguarde o indicador zerar antes de assinar.`
               : `${syncStatus.pending} tacada(s) sem envio — aguarde a conexão voltar.`}
+            {syncStatus.online && !syncStatus.syncing && (
+              <button type="button" onClick={() => syncService.flush()}
+                style={{ display: 'block', margin: '8px auto 0', minHeight: 36, padding: '0 14px', borderRadius: 8, border: `1px solid ${theme.gold}88`, backgroundColor: 'transparent', color: theme.gold, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+                Enviar agora
+              </button>
+            )}
           </div>
         )}
         {(() => {

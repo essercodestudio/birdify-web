@@ -4,7 +4,7 @@
 // próximo torneio → resumo do seu jogo. A lógica de entrar por código,
 // handicaps do grupo e retomar/limpar sessão de torneio é a mesma de antes.
 import React, { useState, useEffect, useCallback, useContext } from "react";
-import api from "../services/api";
+import api, { friendlyMessage } from "../services/api";
 import { getUser } from "../services/authStorage";
 import { useNavigate } from "react-router-dom";
 import { ThemeContext } from "../App";
@@ -12,7 +12,7 @@ import { useBirdifyTheme } from "../hooks/useBirdifyTheme";
 import { mediaUrl } from "../services/media";
 import ProfileModal from "../components/ProfileModal";
 import HoleGrid from "../components/HoleGrid";
-import { LuFlag, LuHash, LuPlay, LuChevronRight, LuClock, LuCircleCheck, LuCircleX } from "react-icons/lu";
+import { LuFlag, LuHash, LuPlay, LuChevronRight, LuClock, LuCircleCheck, LuCircleX, LuWifiOff } from "react-icons/lu";
 
 const TZ = "America/Sao_Paulo";
 const todayBRT = () => new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
@@ -46,6 +46,7 @@ function PlayerHome() {
   // Partida em andamento: torneio (localStorage validado no servidor) ou treino do dia.
   const [activeSession, setActiveSession] = useState(null); // { group, tournament }
   const [activeTraining, setActiveTraining] = useState(null); // { group_id, status }
+  const [offline, setOffline] = useState(false);
 
   const [nextTournament, setNextTournament] = useState(null);
   const [perf, setPerf] = useState(null);
@@ -86,15 +87,26 @@ function PlayerHome() {
       .catch(() => {});
 
     // Treino do dia em andamento (aguardando ou ativo, só de hoje).
+    // Sem sinal: usa o treino guardado no aparelho para o jogador continuar
+    // marcando (as tacadas vão para a fila offline) — 2026-12-15.
     api.get(`/training/current?user_id=${parsedUser.id}`)
       .then((res) => { if (res.data?.group_id) setActiveTraining(res.data); })
-      .catch(() => {});
+      .catch((err) => {
+        if (err.response) return;
+        setOffline(true);
+        try {
+          const t = JSON.parse(localStorage.getItem("activeTrainingGroup") || "null");
+          if (t?.id && (t.status === "aguardando" || t.status === "ativo")) {
+            setActiveTraining({ group_id: t.id, status: t.status });
+          }
+        } catch (_) { /* nada guardado */ }
+      });
 
     // Próximo torneio: o primeiro aberto de hoje em diante; inscrito tem prioridade.
     api.get(`/tournaments/list?user_id=${parsedUser.id}`)
       .then((res) => {
         const hoje = todayBRT();
-        const futuros = (res.data || []).filter((t) => t.status === "OPEN" && dayBRT(t.start_date) >= hoje);
+        const futuros = (Array.isArray(res.data) ? res.data : []).filter((t) => t.status === "OPEN" && dayBRT(t.start_date) >= hoje);
         const inscrito = futuros.find((t) => Number(t.is_subscribed) > 0);
         setNextTournament(inscrito || futuros[0] || null);
       })
@@ -179,7 +191,7 @@ function PlayerHome() {
         navigate(`/scorecard/${group.id}`);
       }
     } catch (error) {
-      alert(error.response?.data?.message || "Erro de conexão.");
+      alert(friendlyMessage(error, "Não foi possível entrar na partida."));
     }
   };
 
@@ -205,7 +217,7 @@ function PlayerHome() {
       setShowHandicapModal(false);
       navigate(`/scorecard/${pendingGroup.id}`);
     } catch (error) {
-      alert("Erro ao salvar: " + (error.response?.data?.error || error.message));
+      alert(friendlyMessage(error, "Não foi possível salvar os handicaps."));
     }
   };
 
@@ -269,6 +281,13 @@ function PlayerHome() {
   return (
     <div style={{ backgroundColor: theme.bg, minHeight: "100vh", color: theme.textMain, fontFamily: theme.font }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 20px 32px", display: "flex", flexDirection: "column", gap: 20, boxSizing: "border-box" }}>
+
+        {offline && (
+          <div role="status" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 12, backgroundColor: theme.card, border: `1px solid ${theme.border}`, fontSize: 14, color: theme.textMain }}>
+            <LuWifiOff size={18} aria-hidden style={{ flex: "none", color: theme.textMuted }} />
+            <span>Sem conexão. Você pode continuar marcando; as tacadas são enviadas quando o sinal voltar.</span>
+          </div>
+        )}
 
         {/* Cabeçalho */}
         <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 8 }}>

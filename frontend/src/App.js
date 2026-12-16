@@ -3,7 +3,7 @@ import React, { useState, useEffect, useContext, useCallback, createContext, Sus
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import api from "./services/api";
 import syncService from "./services/syncService";
-import { getToken, getUser } from "./services/authStorage";
+import { getToken, getUser, updateUser } from "./services/authStorage";
 import { useIsMobile } from "./hooks/useIsMobile";
 
 // Importação das Páginas
@@ -87,14 +87,22 @@ function AdminMembershipProvider({ isLoggedIn, children }) {
     setState((s) => ({ ...s, loading: true }));
     try {
       const res = await api.get("/admin/me");
+      // Atualiza nome/papel guardados no login com o que está no banco (2026-12-15).
+      const me = res.data?.me;
+      const stored = getUser();
+      if (me && stored && Number(stored.id) === Number(me.id) && (stored.role !== me.role || stored.name !== me.name)) {
+        updateUser({ ...stored, role: me.role, name: me.name });
+      }
       const isAdmin = !!res.data?.isAdminOfCurrentClub;
       const adminOf = Array.isArray(res.data?.admin_of) ? res.data.admin_of : [];
       setState({ loading: false, isAdmin, isPlatformAdmin: !!res.data?.isPlatformAdmin, adminOf });
       return isAdmin;
-    } catch {
-      // Falha de rede ou 401 (token expirado). Por seguranca, tratar como nao-admin;
-      // AdminRoute vai redirecionar pro /login se o token realmente sumiu.
-      setState({ loading: false, isAdmin: false, isPlatformAdmin: false, adminOf: [] });
+    } catch (err) {
+      // 401: o interceptor já leva ao login. Sem rede / servidor instável:
+      // estado de erro com "Tentar de novo" (antes o admin via "Acesso
+      // restrito" como se tivesse perdido o acesso) — 2026-12-15.
+      const unreachable = !err?.response || err.response.status >= 500;
+      setState({ loading: false, isAdmin: false, isPlatformAdmin: false, adminOf: [], error: unreachable });
       return false;
     }
   }, []);
@@ -121,9 +129,23 @@ const ProtectedRoute = ({ children }) => {
 // dominio atual via /api/admin/me. Sem vinculo -> redireciona pra "/"
 // silenciosamente (mesma UX de player comum), nao mostra tela de erro.
 // Spinner discreto enquanto o preflight carrega (tipicamente <200ms).
+function MembershipError({ onRetry }) {
+  return (
+    <div role="alert" style={{ backgroundColor: "#0f172a", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 24, textAlign: "center", color: "#f8fafc" }}>
+      <p style={{ margin: 0, fontSize: 15, color: "#cbd5e1", maxWidth: 320, lineHeight: 1.5 }}>
+        Não foi possível conferir seu acesso. Confira a internet e tente de novo.
+      </p>
+      <button type="button" onClick={onRetry}
+        style={{ minHeight: 48, padding: "0 22px", borderRadius: 12, border: "none", backgroundColor: "#22c55e", color: "#052e16", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
+        Tentar de novo
+      </button>
+    </div>
+  );
+}
+
 const AdminRoute = ({ children }) => {
   // Hook chamado ANTES de qualquer early return — regra do react-hooks.
-  const { loading, isAdmin } = useAdminMembership();
+  const { loading, isAdmin, error, refresh } = useAdminMembership();
   const token = getToken();
   if (!token) return <Navigate to="/login" replace />;
   const user = getUser();
@@ -135,6 +157,7 @@ const AdminRoute = ({ children }) => {
       </div>
     );
   }
+  if (error) return <MembershipError onRetry={refresh} />;
   if (!isAdmin) return <Navigate to="/" replace />;
   return children;
 };
@@ -171,11 +194,20 @@ export const isPlatformHost = () => /^admin\./.test(window.location.hostname);
 // Onda C · C.1 (2026-09-12): PlayerHome ganha PlayerShell (bottom nav).
 // AdminNoAccess NÃO recebe o shell — é tela de "não pertence aqui".
 const RootRoute = ({ hasSponsorBar }) => {
-  const { loading, isAdmin, isPlatformAdmin, adminOf } = useAdminMembership();
+  const { loading, isAdmin, isPlatformAdmin, adminOf, error, refresh } = useAdminMembership();
   const token = getToken();
   if (!token) return <Navigate to="/login" replace />;
   const user = getUser();
   if (!user || !user.id) return <Navigate to="/login" replace />;
+  // Jogador não precisa esperar a checagem de admin (2026-12-15): com a API
+  // lenta, a home aparecia só depois de ~10 s de "Carregando…".
+  if (loading && user.role !== "ADMIN" && !isPlatformHost()) {
+    return (
+      <PlayerShell hasSponsorBar={hasSponsorBar}>
+        <PlayerHome />
+      </PlayerShell>
+    );
+  }
   if (loading) {
     return (
       <div style={{ backgroundColor: "#0f172a", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: 13 }}>
@@ -185,6 +217,7 @@ const RootRoute = ({ hasSponsorBar }) => {
   }
   if (isPlatformAdmin && isPlatformHost()) return <Navigate to="/plataforma" replace />;
   if (user.role === "ADMIN") {
+    if (error) return <MembershipError onRetry={refresh} />;
     if (isAdmin) return <Navigate to="/dashboard" replace />;
     // Admin sem vinculo NO CLUBE atual — mesmo que admin_of tenha outros.
     // Renderiza AdminNoAccess (tela com lista de dominios corretos + Sair).
@@ -211,8 +244,15 @@ const PlayerRoute = ({ children }) => {
 };
 
 function App() {
-  const [clubTheme, setClubTheme] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Tema guardado da última visita (2026-12-15): o app abre na hora, mesmo
+  // com a API lenta; o /theme atualiza logo em seguida.
+  const [clubTheme, setClubTheme] = useState(() => {
+    try {
+      const c = JSON.parse(localStorage.getItem("birdify_theme_cache") || "null");
+      return c && c.host === window.location.hostname ? c.theme : null;
+    } catch { return null; }
+  });
+  const [isLoading, setIsLoading] = useState(() => clubTheme === null);
   const [globalSponsors, setGlobalSponsors] = useState([]);
   const [isLoggedIn, setIsLoggedIn] = useState(() => !!getToken());
   const isMobile = useIsMobile();
@@ -221,10 +261,14 @@ function App() {
   useEffect(() => {
     const fetchTheme = async () => {
       try {
-        const response = await api.get("/theme"); 
+        const response = await api.get("/theme", { timeout: 6000 });
         const data = response.data;
-        
+        if (!data || typeof data !== "object" || !data.id) throw new Error("tema inválido");
+
         setClubTheme(data);
+        try {
+          localStorage.setItem("birdify_theme_cache", JSON.stringify({ host: window.location.hostname, theme: data }));
+        } catch (_) { /* sem espaço: segue sem cache */ }
 
         // Identidade na aba do navegador
         document.title = data.name ? `${data.name} | Birdify` : "Birdify Golf";
@@ -245,15 +289,15 @@ function App() {
         }
 
       } catch (error) {
-        console.error("🕵️ Erro ao carregar tema. Usando padrão Birdify:", error);
-        
-        setClubTheme({ 
+        console.error("Erro ao carregar tema. Usando o guardado ou o padrão Birdify:", error);
+
+        setClubTheme((cached) => cached || { 
           id: 1, 
           name: "Birdify", 
           primary_color: "#22c55e", 
-          logo_url: "" 
+          logo_url: ""
         });
-        document.title = "Birdify Golf";
+        if (!document.title || document.title === "React App") document.title = "Birdify Golf";
       } finally {
         setIsLoading(false);
       }
@@ -271,7 +315,7 @@ function App() {
 
   useEffect(() => {
     api.get("/circuits/club-sponsors")
-      .then(r => setGlobalSponsors(r.data))
+      .then(r => setGlobalSponsors(Array.isArray(r.data) ? r.data : []))
       .catch(() => {});
   }, []);
 

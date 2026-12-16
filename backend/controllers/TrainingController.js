@@ -176,6 +176,9 @@ exports.leaveGroup = async (req, res) => {
       [group_id, user_id],
     );
 
+    // A sala de espera de quem ficou atualiza na hora (2026-12-15).
+    socketService.emitToRoom(`training:${group_id}`, "training:player_left", { group_id: Number(group_id), user_id });
+
     res.json({ message: "Saiu do grupo." });
   } catch (error) {
     console.error("Erro ao sair do grupo:", error);
@@ -230,6 +233,16 @@ exports.deleteGroup = async (req, res) => {
   }
 };
 
+// Só quem está no treino (e não recusou) vê a sala, o código de acesso e as
+// tacadas (2026-12-15). Antes qualquer jogador do clube abria pela URL.
+async function isParticipant(groupId, userId) {
+  const [rows] = await db.execute(
+    "SELECT 1 FROM training_participants WHERE group_id = ? AND user_id = ? AND confirmation_status <> 'recusado' LIMIT 1",
+    [groupId, userId],
+  );
+  return rows.length > 0;
+}
+
 exports.getTableDetails = async (req, res) => {
   try {
     const { groupId } = req.params;
@@ -241,6 +254,8 @@ exports.getTableDetails = async (req, res) => {
 
     if (groups.length === 0)
       return res.status(404).json({ message: "Mesa não encontrada." });
+    if (!(await isParticipant(groupId, req.user.id)))
+      return res.status(403).json({ message: "Você não participa deste treino." });
 
     const [participants] = await db.execute(
       `SELECT u.id, u.name, u.gender, COALESCE(tp.handicap, 0) AS handicap,
@@ -339,6 +354,8 @@ exports.getScores = async (req, res) => {
       [groupId, clubId(req)],
     );
     if (!owned) return res.status(404).json({ error: "Treino não encontrado." });
+    if (!(await isParticipant(groupId, req.user.id)))
+      return res.status(403).json({ error: "Você não participa deste treino." });
     const [results] = await db.execute(
       `SELECT ts.user_id, ts.hole_number, ts.strokes
          FROM training_scores ts
@@ -424,6 +441,10 @@ exports.finishTraining = async (req, res) => {
   const group_id   = Number(req.body.group_id);
   const creator_id = req.user.id;
   const cid        = clubId(req);
+  // Treino rápido (2026-12-15): o marcador pode encerrar sem completar o
+  // percurso (ex.: só 9 buracos), depois de confirmar na tela. Sem essa flag
+  // o servidor continua recusando cartão incompleto (Bug B).
+  const allowIncomplete = req.body.allow_incomplete === true;
 
   try {
     if (!group_id) return res.status(400).json({ error: "group_id ausente." });
@@ -478,8 +499,17 @@ exports.finishTraining = async (req, res) => {
       }
     }
 
-    if (missing.length > 0) {
+    if (missing.length > 0 && allowIncomplete) {
+      const [[{ n }]] = await db.execute(
+        "SELECT COUNT(*) AS n FROM training_scores WHERE group_id = ? AND strokes > 0",
+        [group_id],
+      );
+      if (Number(n) === 0) {
+        return res.status(400).json({ error: "Nenhum buraco foi marcado. Marque pelo menos um buraco ou cancele o treino." });
+      }
+    } else if (missing.length > 0) {
       return res.status(400).json({
+        code: "TRAINING_INCOMPLETE",
         error: "Treino incompleto — não pode ser finalizado.",
         expected_holes: expected,
         missing,
