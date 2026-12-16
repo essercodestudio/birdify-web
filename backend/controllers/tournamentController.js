@@ -1,5 +1,6 @@
 // backend/controllers/tournamentController.js
 const db = require('../db');
+const { cleanCategories } = require('../utils/customCategory');
 const fs = require('fs');
 const path = require('path');
 
@@ -298,6 +299,10 @@ exports.createTournament = async (req, res) => {
             // pra evitar path forjado no body e centralizar validacao no handler de upload.
             event_summary, info_content, schedule_content, prizes_content, rules_content
         } = req.body;
+        // Categorias (padrão ou criadas no torneio, 2026-12-15): limpa e valida a faixa.
+        const catCheck = cleanCategories(categories);
+        if (catCheck.error) return res.status(400).json({ error: catCheck.error });
+        const catList = catCheck.categories;
         const total_rounds = normalizeTotalRounds(req.body.total_rounds);
         // Onda A · commit 2: scoring_type ('strokes' | 'result_points') + result_points[]
         // Bloco 2 · Commit 2.2: buildResultPointsMap agora devolve pointsMap + enabledMap.
@@ -390,8 +395,8 @@ exports.createTournament = async (req, res) => {
             [roundRows]
         );
 
-        if (categories && categories.length > 0) {
-            const catValues = categories.map(cat => [tournamentId, cat]);
+        if (catList.length > 0) {
+            const catValues = catList.map(cat => [tournamentId, cat]);
             await conn.query('INSERT INTO tournament_categories (tournament_id, name) VALUES ?', [catValues]);
         }
         if (sponsors && sponsors.length > 0) {
@@ -422,6 +427,10 @@ exports.updateTournament = async (req, res) => {
             // separada (POST /:id/cover), nao passa por update de body.
             event_summary, info_content, schedule_content, prizes_content, rules_content
         } = req.body;
+        // Categorias (padrão ou criadas no torneio, 2026-12-15): limpa e valida a faixa.
+        const catCheck = cleanCategories(categories);
+        if (catCheck.error) return res.status(400).json({ error: catCheck.error });
+        const catList = catCheck.categories;
         // Se veio total_rounds no body, respeita; senão mantém o atual (não sobrescreve
         // torneio multi-rodada existente por acidente quando o admin só edita descrição).
         const rawTR = req.body.total_rounds;
@@ -577,8 +586,8 @@ exports.updateTournament = async (req, res) => {
         }
 
         await conn.execute('DELETE FROM tournament_categories WHERE tournament_id = ?', [id]);
-        if (categories && categories.length > 0) {
-            const catValues = categories.map(cat => [id, cat]);
+        if (catList.length > 0) {
+            const catValues = catList.map(cat => [id, cat]);
             await conn.query('INSERT INTO tournament_categories (tournament_id, name) VALUES ?', [catValues]);
         }
         await conn.execute('DELETE FROM tournament_sponsors WHERE tournament_id = ?', [id]);

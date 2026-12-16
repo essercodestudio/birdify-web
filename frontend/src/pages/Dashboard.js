@@ -7,8 +7,8 @@ import { useNavigate } from 'react-router-dom';
 import AdminNavMenu from '../components/AdminNavMenu';
 import { downloadFile } from '../services/download';
 import { mediaUrl } from '../services/media';
-import { LuCalendarDays, LuMapPin, LuLink, LuTrash2, LuUpload, LuX } from 'react-icons/lu';
-import { TOURNAMENT_CATEGORIES } from '../utils/categories';
+import { LuCalendarDays, LuMapPin, LuLink, LuTrash2, LuUpload, LuX, LuPlus } from 'react-icons/lu';
+import { TOURNAMENT_CATEGORIES, buildCategoryName } from '../utils/categories';
 
 // ─── Pontuação por Resultado (Onda A · commit 5 · 2026-08-31) ────────────────
 // Ordem canônica dos resultados (melhor → pior). Bate com backend RESULT_KINDS.
@@ -203,6 +203,37 @@ function Dashboard() {
   };
   const toggleCategory = (cat) => {
     setSelectedCategories(prev => prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]);
+  };
+
+  // Criar categoria só deste torneio (2026-12-15): gênero, Net/Gross, sigla e
+  // faixa de handicap. Vira um nome no mesmo formato das padrão
+  // ("Masculino Net (M1) - 0 a 16") e o ranking lê a faixa do nome.
+  const [catForm, setCatForm] = useState(null); // null = fechado
+  const [catError, setCatError] = useState('');
+  const openCatForm = () => { setCatError(''); setCatForm({ gender: 'M', net: true, code: '', min: '', max: '' }); };
+  const catDraftName = () => {
+    if (!catForm) return '';
+    const code = catForm.code.trim() || (catForm.gender === 'F' ? 'F1' : catForm.gender === 'M' ? 'M1' : 'L1');
+    return buildCategoryName({ ...catForm, code, min: catForm.min.replace(',', '.'), max: catForm.max.replace(',', '.') });
+  };
+  const addCustomCategory = () => {
+    const code = catForm.code.trim();
+    const min = catForm.min.trim().replace(',', '.');
+    const max = catForm.max.trim().replace(',', '.');
+    if (!code) return setCatError('Dê uma sigla para a categoria (ex.: M1).');
+    if (/[()]/.test(code) || code.length > 12) return setCatError('A sigla pode ter até 12 caracteres, sem parênteses.');
+    if ((min === '') !== (max === '')) return setCatError('Preencha o handicap inicial e o final, ou deixe os dois em branco.');
+    if (min !== '') {
+      const a = Number(min), b = Number(max);
+      if (!/^\d+(\.\d+)?$/.test(min) || !/^\d+(\.\d+)?$/.test(max)) return setCatError('Use só números no handicap (ex.: 16 ou 16.5).');
+      if (a > b) return setCatError('O handicap inicial precisa ser menor que o final.');
+      if (b > 54) return setCatError('O handicap final vai até 54.');
+    }
+    const name = buildCategoryName({ ...catForm, code, min, max });
+    if (selectedCategories.includes(name)) return setCatError('Essa categoria já está no torneio.');
+    setSelectedCategories(prev => [...prev, name]);
+    setCatForm(null);
+    setCatError('');
   };
 
   const handleAddSponsor = (e) => {
@@ -1048,6 +1079,98 @@ function Dashboard() {
                   }}>{cat}</div>
                 ))}
               </div>
+
+              {selectedCategories.filter(c => !defaultCategories.includes(c)).length > 0 && (
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 8 }}>Criadas para este torneio</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {selectedCategories.filter(c => !defaultCategories.includes(c)).map(cat => (
+                      <span key={cat} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 6px 0 12px', borderRadius: 8, backgroundColor: theme.accent, color: '#000', fontSize: 12, fontWeight: 700 }}>
+                        {cat}
+                        <button type="button" onClick={() => toggleCategory(cat)} aria-label={`Remover ${cat}`} title="Remover"
+                          style={{ width: 28, height: 28, border: 'none', borderRadius: 6, backgroundColor: 'transparent', color: '#000', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <LuX size={14} aria-hidden />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {!catForm ? (
+                <button type="button" onClick={openCatForm}
+                  style={{ marginTop: 14, height: 36, padding: '0 14px', borderRadius: 8, border: `1px solid ${theme.cardLight}`, backgroundColor: 'transparent', color: theme.textMain, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <LuPlus size={14} aria-hidden /> Criar categoria
+                </button>
+              ) : (
+                <div style={{ marginTop: 14, padding: 16, borderRadius: 10, border: `1px solid ${theme.cardLight}`, backgroundColor: theme.bg, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: 14, color: theme.textMain }}>Nova categoria</strong>
+                    <button type="button" onClick={() => setCatForm(null)} aria-label="Fechar"
+                      style={{ width: 32, height: 32, border: 'none', borderRadius: 6, backgroundColor: 'transparent', color: theme.textMuted, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <LuX size={16} aria-hidden />
+                    </button>
+                  </div>
+
+                  {[
+                    { label: 'Gênero', key: 'gender', opts: [['M', 'Masculino'], ['F', 'Feminino'], ['L', 'Livre (todos)']] },
+                    { label: 'Ranking por', key: 'net', opts: [[true, 'Net (desconta handicap)'], [false, 'Gross (tacadas)']] },
+                  ].map(f => (
+                    <div key={f.key}>
+                      <div style={{ ...styles.label, marginBottom: 6 }}>{f.label}</div>
+                      <div role="radiogroup" aria-label={f.label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {f.opts.map(([v, txt]) => {
+                          const on = catForm[f.key] === v;
+                          return (
+                            <button key={String(v)} type="button" role="radio" aria-checked={on}
+                              onClick={() => setCatForm({ ...catForm, [f.key]: v })}
+                              style={{ height: 36, padding: '0 12px', borderRadius: 8, fontSize: 13, fontWeight: on ? 700 : 500, cursor: 'pointer',
+                                border: `1px solid ${on ? theme.accent : theme.cardLight}`, backgroundColor: on ? theme.accentSoft : 'transparent', color: on ? theme.textMain : theme.textMuted }}>
+                              {txt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
+                    <label style={styles.inputGroup}>
+                      <span style={styles.label}>SIGLA</span>
+                      <input style={styles.input} value={catForm.code} maxLength={12} placeholder={catForm.gender === 'F' ? 'F1' : catForm.gender === 'M' ? 'M1' : 'L1'}
+                        onChange={e => setCatForm({ ...catForm, code: e.target.value })} />
+                    </label>
+                    <label style={styles.inputGroup}>
+                      <span style={styles.label}>HANDICAP DE</span>
+                      <input style={styles.input} value={catForm.min} inputMode="decimal" placeholder="0"
+                        onChange={e => setCatForm({ ...catForm, min: e.target.value })} />
+                    </label>
+                    <label style={styles.inputGroup}>
+                      <span style={styles.label}>ATÉ</span>
+                      <input style={styles.input} value={catForm.max} inputMode="decimal" placeholder="16"
+                        onChange={e => setCatForm({ ...catForm, max: e.target.value })} />
+                    </label>
+                  </div>
+
+                  <div style={{ fontSize: 12, color: theme.textMuted, lineHeight: 1.5 }}>
+                    Handicap em branco = vale para qualquer handicap. Se duas faixas se encostam (até 16 e de 16), quem tem exatamente 16 fica na de baixo.
+                    <div style={{ marginTop: 6, color: theme.textMain }}>Vai aparecer como: <strong>{catDraftName()}</strong></div>
+                  </div>
+
+                  {catError && <div role="alert" style={{ fontSize: 13, color: theme.dangerText }}>{catError}</div>}
+
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                    <button type="button" onClick={() => setCatForm(null)}
+                      style={{ height: 36, padding: '0 14px', borderRadius: 8, border: `1px solid ${theme.cardLight}`, backgroundColor: 'transparent', color: theme.textMain, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                      Cancelar
+                    </button>
+                    <button type="button" onClick={addCustomCategory}
+                      style={{ height: 36, padding: '0 16px', borderRadius: 8, border: 'none', backgroundColor: theme.accent, color: '#000', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                      Adicionar categoria
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
 

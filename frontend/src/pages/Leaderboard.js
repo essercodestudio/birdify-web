@@ -170,7 +170,7 @@ export function LeaderboardView({ tournamentId, isPublic = false, onBack, embedd
   // result_points — ranking derivado de gross_to_par, "(HC XX)" nao aparece
   // (o {net && <span...>} ja faz o skip automatico).
   const net = !isResultPoints && askHandicap && isNet(activeTab);
-  const filtered = applyFilter(ranking, activeTab).sort((a, b) => {
+  const filtered = applyFilter(ranking, activeTab, tabs).sort((a, b) => {
     const ha = a.holes_played, hb = b.holes_played;
     if (!ha && !hb) return a.name.localeCompare(b.name);
     if (ha && !hb) return -1;

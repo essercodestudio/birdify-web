@@ -1,6 +1,7 @@
 // backend/controllers/exportController.js
 const db = require("../db");
 const ExcelJS = require("exceljs");
+const { parseCategory, inCategory } = require("../utils/customCategory");
 const { formatDuplaFromPlayers } = require("../utils/duplaName");
 
 exports.exportTournamentToExcel = async (req, res) => {
@@ -174,11 +175,15 @@ exports.exportTournamentToExcel = async (req, res) => {
 
     allCategories.forEach((tabName) => {
       let filtered = [...players];
-      let isNet = tabName.includes("Net") || tabName.match(/M[1-4]|F[1-3]/);
+      // Categoria com faixa no nome (padrão ou criada no torneio): regra única.
+      const parsedCat = parseCategory(tabName);
+      let isNet = parsedCat ? parsedCat.net : (tabName.includes("Net") || tabName.match(/M[1-4]|F[1-3]/));
+      const catNames = categories.map((c) => c.name);
 
       filtered = filtered.filter((p) => {
         const hc = p.handicap;
         const sexo = p.gender;
+        if (parsedCat) return inCategory(p, parsedCat, catNames);
 
         if (tabName === "Absoluto Gross" || tabName === "Absoluto Net")
           return true;
